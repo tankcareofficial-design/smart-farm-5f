@@ -2,3 +2,7 @@
 *.log
 .vscode/settings.json
 flutter/android/build/
+
+# Firebase config (ห้ามขึ้น GitHub)
+flutter/android/app/google-services.json
+flutter/ios/Runner/GoogleService-Info.plist

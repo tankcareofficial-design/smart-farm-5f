@@ -8,6 +8,8 @@ import '../models/controller_candidate.dart';
 import '../pages/esp32_controller_page.dart';
 import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
+import '../services/auth_scope.dart';
+import 'account_screen.dart';
 import 'pair_controller_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -107,36 +109,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _SettingsSectionTitle(
                   title: context.l10n.text('บริการ', 'Services'),
                   subtitle: context.l10n.text(
-                    'บริการในอนาคต',
-                    'Future services',
+                    'บัญชีเป็นทางเลือก ควบคุมกล่องได้โดยไม่ต้องล็อกอิน',
+                    'Optional account - the controller works without sign-in',
                   ),
                 ),
                 const SizedBox(height: 10),
-                SettingsTile(
-                  icon: Icons.cloud_outlined,
-                  title: context.l10n.text(
-                    'การเข้าถึงระยะไกลและบัญชี',
-                    'Remote access and account',
-                  ),
-                  subtitle: settings.cloudSignedIn
-                      ? context.l10n.text(
-                          'เชื่อมต่อบัญชีแล้ว',
-                          'Account connected',
-                        )
-                      : context.l10n.text(
-                          'ยังไม่มีบัญชีคลาวด์ · ใช้งานผ่าน Wi-Fi/LAN ได้',
-                          'Cloud account not enabled · local Wi-Fi/LAN still works',
+                Builder(
+                  builder: (context) {
+                    final auth = AuthScope.of(context);
+                    final signedIn = auth.user != null;
+                    return SettingsTile(
+                      icon: Icons.cloud_outlined,
+                      title: context.l10n.text(
+                        'บัญชีและสำรองข้อมูล',
+                        'Account and backup',
+                      ),
+                      subtitle: signedIn
+                          ? auth.user!.email
+                          : auth.available
+                          ? context.l10n.text(
+                              'ยังไม่ได้เข้าสู่ระบบ (ไม่บังคับ)',
+                              'Not signed in (optional)',
+                            )
+                          : context.l10n.text(
+                              'ใช้งานแบบออฟไลน์',
+                              'Offline mode',
+                            ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AccountScreen(),
                         ),
-                  onTap: () => _showComingSoon(
-                    title: context.l10n.text(
-                      'แผนการเข้าถึงระยะไกล',
-                      'Remote-access roadmap',
-                    ),
-                    message: context.l10n.text(
-                      'ปัจจุบันเชื่อมต่อกล่องควบคุมผ่าน Wi-Fi/LAN ได้โดยไม่ต้องใช้อินเทอร์เน็ต ในรุ่นถัดไปมีแผนเพิ่มล็อกอินด้วย Supabase Auth และบริการคลาวด์ผ่าน Cloudflare โดยยังไม่เปิดใช้งานจริง',
-                      'Control box works on local Wi-Fi/LAN without Internet. Supabase Auth login and Cloudflare services are planned for a later release and are not yet active.',
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 18),
                 _SettingsSectionTitle(
@@ -391,32 +396,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (result != null) {
       await _store.setLanguage(result);
     }
-  }
-
-  Future<void> _showComingSoon({
-    required String title,
-    required String message,
-  }) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          icon: const Icon(Icons.construction_rounded, size: 38),
-          title: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w900),
-          ),
-          content: Text(message, textAlign: TextAlign.center),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(context.l10n.text('รับทราบ', 'OK')),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   void _showAbout() {

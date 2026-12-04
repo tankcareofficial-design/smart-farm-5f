@@ -5,6 +5,9 @@ import 'core/localization/app_localizations.dart';
 import 'core/theme/sf_theme.dart';
 import 'models/app_settings.dart';
 import 'screens/splash_screen.dart';
+import 'services/auth_scope.dart';
+import 'services/auth_service.dart';
+import 'services/firebase_auth_service.dart';
 import 'stores/settings_store.dart';
 
 Future<void> main() async {
@@ -13,13 +16,19 @@ Future<void> main() async {
   final settingsStore = SettingsStore();
   await settingsStore.initialize();
 
-  runApp(SmartFarmApp(settingsStore: settingsStore));
+  // บัญชีเป็นทางเลือก: ถ้าไม่มี google-services.json / ไม่มีเน็ต init จะล้มแบบเงียบ
+  // และแอปทำงานโหมด Local ตามปกติ (available = false)
+  final AuthService auth = FirebaseAuthService();
+  await auth.init();
+
+  runApp(SmartFarmApp(settingsStore: settingsStore, auth: auth));
 }
 
 class SmartFarmApp extends StatelessWidget {
-  const SmartFarmApp({super.key, required this.settingsStore});
+  const SmartFarmApp({super.key, required this.settingsStore, this.auth});
 
   final SettingsStore settingsStore;
+  final AuthService? auth;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +37,7 @@ class SmartFarmApp extends StatelessWidget {
       builder: (context, _) {
         final settings = settingsStore.settings;
 
-        return MaterialApp(
+        final app = MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Smartfarm+',
           theme: SFTheme.light,
@@ -48,6 +57,7 @@ class SmartFarmApp extends StatelessWidget {
           ],
           home: SplashScreen(settingsStore: settingsStore),
         );
+        return AuthScope(auth: auth ?? NoAuthService(), child: app);
       },
     );
   }
