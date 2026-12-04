@@ -1,3 +1,11 @@
+import java.util.Properties
+
+val keyProps = Properties()
+val keyFile = rootProject.file("key.properties")
+if (keyFile.exists()) {
+    keyFile.inputStream().use { stream: java.io.InputStream -> keyProps.load(stream) }
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -25,10 +33,6 @@ android {
     }
 
     // ลงนามด้วยคีย์ตัวเดียวเสมอ เพื่อให้ติดตั้งทับเวอร์ชันเก่าได้ (ต้องเก็บ keystore ไว้ให้ดี)
-    val keyProps = java.util.Properties()
-    val keyFile = rootProject.file("key.properties")
-    if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
-
     signingConfigs {
         if (keyFile.exists()) {
             create("release") {
