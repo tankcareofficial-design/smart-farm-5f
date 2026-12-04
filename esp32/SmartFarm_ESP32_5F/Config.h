@@ -2,6 +2,8 @@
 #include <Arduino.h>
 
 static constexpr char FW_VERSION[] = "0.8.0-5f-r8.13-rebase-3";
+// OTA: รหัสส่งใน header X-OTA-Key (เปลี่ยนก่อนใช้งานจริง และให้ตรงกับแอป)
+static constexpr char OTA_KEY[] = "smartfarm-ota";
 static constexpr uint16_t PROTOCOL_VERSION = 1;
 static constexpr char HARDWARE_PROFILE[] = "smart_farm_8ch_v1";
 static constexpr uint8_t ACCESSORY_SCHEMA_VERSION = 2;

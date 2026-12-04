@@ -6,7 +6,7 @@
 ## สิ่งที่ผู้ใช้ต้องทำเอง (ฟรี แผน Spark)
 1. เข้า https://console.firebase.google.com → สร้างโปรเจกต์ (ปิด Google Analytics ได้)
 2. เพิ่มแอป **Android** ใส่ Package name ให้ตรงกับ `applicationId` ใน `flutter/android/app/build.gradle.kts`
-   (ตอนนี้คือ `com.example.smart_farm` — จะเปลี่ยนก่อน release ก็ได้ แต่ต้องตรงกันทั้งสองที่)
+   (ตอนนี้คือ `com.boraibicec.smartfarm`)
 3. ดาวน์โหลด `google-services.json` ไปวางที่ `flutter/android/app/google-services.json`
    **ห้าม commit ขึ้น GitHub** (อยู่ใน .gitignore แล้ว)
 4. Authentication → Sign-in method → เปิด **Email/Password**

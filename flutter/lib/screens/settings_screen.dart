@@ -10,6 +10,7 @@ import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
 import 'account_screen.dart';
+import 'update_screen.dart';
 import 'pair_controller_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -142,6 +143,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     );
                   },
+                ),
+                const SizedBox(height: 10),
+                SettingsTile(
+                  icon: Icons.system_update_rounded,
+                  title: context.l10n.text('อัปเดต', 'Updates'),
+                  subtitle: context.l10n.text(
+                    'อัปเดตแอปและเฟิร์มแวร์กล่อง (OTA)',
+                    'App and controller firmware (OTA)',
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => UpdateScreen(
+                        controllerBaseUrl: settings.controllerBaseUrl,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 _SettingsSectionTitle(
