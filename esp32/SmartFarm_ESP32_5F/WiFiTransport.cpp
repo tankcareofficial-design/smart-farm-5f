@@ -3,6 +3,7 @@
 #include "Protocol.h"
 #include <ArduinoJson.h>
 #include <math.h>
+#include <Update.h>
 
 void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
                           StateManager &stateManager,
@@ -38,6 +39,8 @@ void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
   delay(250);
 
   configureRoutes();
+  static const char *kHeaders[] = {"X-OTA-Key"};
+  _server.collectHeaders(kHeaders, 1);
   _server.begin();
   restoreStationConnection();
 
@@ -86,6 +89,8 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { handleDeviceEvaluate(); });
   _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { handleDeviceDelete(); });
   _server.on("/api/v3/runtime", HTTP_GET, [this]() { handleRuntime(); });
+  _server.on("/api/v3/ota", HTTP_POST, [this]() { handleOtaFinish(); },
+             [this]() { handleOtaUpload(); });
 
   _server.onNotFound([this]() {
     if (_server.method() == HTTP_OPTIONS) {
@@ -706,3 +711,57 @@ void WiFiTransport::sendError(int statusCode, const char *code,
 
 String WiFiTransport::accessPointSsid() const { return _ssid; }
 IPAddress WiFiTransport::accessPointIp() const { return WiFi.softAPIP(); }
+
+// ---- OTA (อัปเดตเฟิร์มแวร์ผ่าน Wi-Fi: POST /api/v3/ota, body = .bin จาก Arduino
+// "Export compiled binary", header X-OTA-Key) ----
+// ต้องเลือก Partition Scheme ที่มี OTA (เช่น "16M Flash (3MB APP/9.9MB FATFS)"
+// หรือ "Default 4MB with spiffs" ขึ้นไป) ตอน flash ครั้งแรกผ่านสาย USB
+void WiFiTransport::handleOtaUpload() {
+  HTTPUpload &upload = _server.upload();
+  if (upload.status == UPLOAD_FILE_START) {
+    _otaFailed = false;
+    _otaError = "";
+    _otaAuthorized = _server.header("X-OTA-Key") == String(OTA_KEY);
+    if (!_otaAuthorized) {
+      _otaFailed = true;
+      _otaError = "unauthorized";
+      return;
+    }
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+      _otaFailed = true;
+      _otaError = String("begin: ") + Update.errorString();
+    }
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    if (_otaFailed) return;
+    if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+      _otaFailed = true;
+      _otaError = String("write: ") + Update.errorString();
+    }
+  } else if (upload.status == UPLOAD_FILE_END) {
+    if (_otaFailed) return;
+    if (!Update.end(true)) {
+      _otaFailed = true;
+      _otaError = String("end: ") + Update.errorString();
+    }
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    Update.abort();
+    _otaFailed = true;
+    _otaError = "aborted";
+  }
+}
+
+void WiFiTransport::handleOtaFinish() {
+  if (_otaFailed || !_otaAuthorized) {
+    if (Update.isRunning()) Update.abort();
+    sendError(_otaAuthorized ? 500 : 401, "ota_failed",
+              _otaError.isEmpty() ? String("OTA failed") : _otaError);
+    return;
+  }
+  JsonDocument response;
+  response["ok"] = true;
+  response["message"] = "Update OK, rebooting";
+  response["previousVersion"] = FW_VERSION;
+  sendJson(200, response);
+  delay(500);
+  ESP.restart();
+}

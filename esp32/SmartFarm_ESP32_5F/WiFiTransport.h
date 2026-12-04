@@ -54,6 +54,11 @@ class WiFiTransport {
   void handleState();
   void handleRelays();
   void handleSetRelay();
+  void handleOtaFinish();
+  void handleOtaUpload();
+  bool _otaAuthorized = false;
+  bool _otaFailed = false;
+  String _otaError;
   void handleEmergencyStop();
   void handleEmergencyRelease();
   void writeAccessoryManifest(JsonArray array) const;

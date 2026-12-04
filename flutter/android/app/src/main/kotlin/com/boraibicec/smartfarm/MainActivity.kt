@@ -1,4 +1,4 @@
-package com.example.smart_farm
+package com.boraibicec.smartfarm
 
 import io.flutter.embedding.android.FlutterActivity
 
