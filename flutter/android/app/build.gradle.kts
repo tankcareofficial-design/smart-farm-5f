@@ -1,15 +1,15 @@
 import java.util.Properties
 
-val keyProps = Properties()
-val keyFile = rootProject.file("key.properties")
-if (keyFile.exists()) {
-    keyFile.inputStream().use { stream: java.io.InputStream -> keyProps.load(stream) }
-}
-
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keyProps = Properties()
+val keyFile = rootProject.file("key.properties")
+if (keyFile.exists()) {
+    keyFile.inputStream().use { stream: java.io.InputStream -> keyProps.load(stream) }
 }
 
 android {
