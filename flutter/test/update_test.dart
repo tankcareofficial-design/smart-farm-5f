@@ -9,6 +9,7 @@ import 'package:smart_farm/screens/update_screen.dart';
 import 'package:smart_farm/services/update_service.dart';
 
 void main() {
+  otaTests();
   test('tag parsing and comparison', () {
     expect(UpdateService.parseTag('v0.8.14+137')?.build, 137);
     expect(UpdateService.parseTag('garbage'), isNull);
@@ -99,5 +100,87 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('upd_result')), findsOneWidget);
     expect(find.byKey(const Key('upd_download')), findsNothing);
+  });
+}
+
+void otaTests() {
+  test(
+    'otaStatus parses controller response and start calls map errors',
+    () async {
+      final calls = <String>[];
+      final svc = UpdateService(
+        client: MockClient((req) async {
+          calls.add(
+            '${req.method} ${req.url.path} ${req.headers['X-OTA-Key'] ?? ''}',
+          );
+          if (req.url.path.endsWith('/status')) {
+            return http.Response(
+              jsonEncode({
+                'ok': true,
+                'ota': {
+                  'state': 'checked',
+                  'currentBuild': 1,
+                  'latestBuild': 2,
+                  'updateAvailable': true,
+                },
+              }),
+              200,
+            );
+          }
+          if (req.url.path.endsWith('/install')) {
+            return req.headers['X-OTA-Key'] == 'smartfarm-ota'
+                ? http.Response('{"ok":true}', 202)
+                : http.Response('{"error":"unauthorized"}', 401);
+          }
+          return http.Response('{"ok":true}', 202);
+        }),
+      );
+      final st = await svc.otaStatus('http://192.168.4.1/');
+      expect(st?['updateAvailable'], isTrue);
+      expect(await svc.otaStartCheck('http://192.168.4.1'), isNull);
+      expect(await svc.otaStartInstall('http://192.168.4.1'), isNull);
+      expect(
+        await svc.otaStartInstall('http://192.168.4.1', key: 'bad'),
+        'unauthorized',
+      );
+      expect(
+        calls.any((c) => c.contains('/api/v3/ota/install smartfarm-ota')),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('firmware card: check then offers install', (t) async {
+    final svc = UpdateService(
+      client: MockClient((req) async {
+        if (req.url.path.endsWith('/status')) {
+          return http.Response(
+            jsonEncode({
+              'ota': {
+                'state': 'checked',
+                'currentBuild': 1,
+                'latestBuild': 2,
+                'updateAvailable': true,
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{"ok":true}', 202);
+      }),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: UpdateScreen(
+          controllerBaseUrl: 'http://192.168.4.1',
+          service: svc,
+        ),
+      ),
+    );
+    await t.tap(find.byKey(const Key('fw_check')));
+    await t.pump(const Duration(seconds: 2));
+    await t.pump();
+    expect(find.byKey(const Key('fw_install')), findsOneWidget);
+    expect(find.byKey(const Key('fw_versions')), findsOneWidget);
   });
 }

@@ -124,4 +124,51 @@ class UpdateService {
       return 'เชื่อมต่อกล่องไม่ได้: $e';
     }
   }
+
+  // ---- OTA ออนไลน์ (กล่องดาวน์โหลดเอง ผ่านอินเทอร์เน็ตของกล่อง) ----
+
+  static String _b(String baseUrl) => baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
+
+  /// สถานะ OTA ของกล่อง (`ota` object) หรือ null ถ้าต่อไม่ได้
+  Future<Map<String, dynamic>?> otaStatus(String baseUrl) async {
+    try {
+      final r = await _client
+          .get(Uri.parse('${_b(baseUrl)}/api/v3/ota/status'))
+          .timeout(const Duration(seconds: 5));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      return (j['ota'] as Map?)?.cast<String, dynamic>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// สั่งกล่องตรวจ manifest บน GitHub Release คืน null เมื่อรับคำสั่งแล้ว
+  Future<String?> otaStartCheck(String baseUrl) =>
+      _post('${_b(baseUrl)}/api/v3/ota/check', const {});
+
+  /// สั่งกล่องดาวน์โหลดและติดตั้งเอง (ต้องมีรหัส OTA)
+  Future<String?> otaStartInstall(
+    String baseUrl, {
+    String key = 'smartfarm-ota',
+  }) => _post('${_b(baseUrl)}/api/v3/ota/install', {'X-OTA-Key': key});
+
+  Future<String?> _post(String url, Map<String, String> headers) async {
+    try {
+      final r = await _client
+          .post(Uri.parse(url), headers: headers)
+          .timeout(const Duration(seconds: 6));
+      if (r.statusCode == 202 || r.statusCode == 200) return null;
+      try {
+        final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+        return (j['error'] ?? j['code'] ?? 'HTTP ${r.statusCode}').toString();
+      } catch (_) {
+        return 'HTTP ${r.statusCode}';
+      }
+    } catch (e) {
+      return 'network';
+    }
+  }
 }

@@ -16,3 +16,19 @@
 - ในแอป: ต่อ Wi-Fi `SmartFarm-xxxxxx` → ตั้งค่า → อัปเดต → เลือกไฟล์ .bin → ยืนยัน
 - endpoint: `POST /api/v3/ota` (multipart, header `X-OTA-Key` = `OTA_KEY` ใน `Config.h`) แล้วกล่องรีสตาร์ตเอง
 - **ยังไม่ได้ทดสอบบนบอร์ดจริง / ยังไม่ได้ compile** — ต้อง compile และทดสอบก่อนใช้งาน
+
+## 3) OTA ออนไลน์ (กล่องดาวน์โหลดเอง) — แบบที่ระบบจริงใช้
+กลไกเดียวกับ ESP-IDF / ESP RainMaker: manifest + ตรวจความถูกต้อง + สล็อต OTA สองชุด + ยืนยันรุ่นหลังบูต
+1. ออกรุ่น: เพิ่ม `FW_BUILD` ใน `esp32/SmartFarm_ESP32_5F/Config.h` → push tag `vX.Y.Z+N`
+   CI (`android-release.yml`) จะ compile แล้วแนบ `smartfarm-fw-<build>.bin` + `firmware.json`
+   (version, build, size, sha256, url) ไว้ใน GitHub Release
+2. กล่อง (ต้องต่อ Wi-Fi ที่มีอินเทอร์เน็ต) เรียก `firmware.json` จาก Release ล่าสุด เทียบ `build`
+   ถ้าสูงกว่าจึงดาวน์โหลดผ่าน HTTPS (ตรวจใบรับรองด้วย CA bundle) ยอมรับเฉพาะ URL ใน repo นี้
+3. คำนวณ SHA-256 ระหว่างดาวน์โหลด ถ้าไม่ตรง manifest ยกเลิกและเฟิร์มแวร์เดิมยังอยู่
+4. ทำงานใน task แยก ตารางรดน้ำ/รีเลย์ไม่หยุด แล้วรีบูตเข้ารุ่นใหม่
+5. หลังบูตรุ่นใหม่ทำงานต่อเนื่อง 45 วินาทีจึงยืนยัน ถ้าค้าง/รีเซ็ตก่อนยืนยัน bootloader ย้อนกลับรุ่นเดิม
+   (ต้องให้ core เปิด rollback — **ยังไม่ได้ยืนยันบนบอร์ดจริง**)
+- API: `POST /api/v3/ota/check`, `GET /api/v3/ota/status`, `POST /api/v3/ota/install` (header `X-OTA-Key`)
+- ในแอป: ตั้งค่า → อัปเดต → "ตรวจสอบเฟิร์มแวร์ออนไลน์" → "อัปเดตออนไลน์"
+- ข้อจำกัด: ต้อง compile ผ่านบน CI แล้ว (ผ่านแล้ว ขนาด 1.26MB จาก 3MB) แต่ **ยังไม่ได้ทดสอบกับบอร์ดจริง**
+  ครั้งแรกต้องแฟลชรุ่นที่มี OTA ลงบอร์ดด้วย USB ก่อน
