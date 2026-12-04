@@ -43,3 +43,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Firebase: ใช้ plugin เฉพาะเมื่อมี google-services.json
+// ถ้าไม่มีไฟล์ แอป build ได้ตามปกติและบัญชีจะอยู่โหมดออฟไลน์ (ดู docs/FIREBASE_SETUP_TH.md)
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
