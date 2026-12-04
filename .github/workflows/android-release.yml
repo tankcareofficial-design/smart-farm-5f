@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+  # (รันเองได้จากแท็บ Actions เมื่อไฟล์นี้อยู่บน main)
 
 permissions:
   contents: write
