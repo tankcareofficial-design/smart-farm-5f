@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <math.h>
 #include <Update.h>
+#include "OtaOnline.h"
 
 void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
                           StateManager &stateManager,
@@ -89,6 +90,9 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { handleDeviceEvaluate(); });
   _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { handleDeviceDelete(); });
   _server.on("/api/v3/runtime", HTTP_GET, [this]() { handleRuntime(); });
+  _server.on("/api/v3/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
+  _server.on("/api/v3/ota/check", HTTP_POST, [this]() { handleOtaCheck(); });
+  _server.on("/api/v3/ota/install", HTTP_POST, [this]() { handleOtaInstall(); });
   _server.on("/api/v3/ota", HTTP_POST, [this]() { handleOtaFinish(); },
              [this]() { handleOtaUpload(); });
 
@@ -764,4 +768,38 @@ void WiFiTransport::handleOtaFinish() {
   sendJson(200, response);
   delay(500);
   ESP.restart();
+}
+
+// ---- OTA ออนไลน์ (กล่องดาวน์โหลดเอง; ต้องต่อ Wi-Fi ที่มีอินเทอร์เน็ต) ----
+void WiFiTransport::handleOtaStatus() {
+  JsonDocument response;
+  response["ok"] = true;
+  OtaOnline::writeJson(response["ota"].to<JsonObject>());
+  sendJson(200, response);
+}
+
+void WiFiTransport::handleOtaCheck() {
+  if (!OtaOnline::startCheck()) {
+    sendError(409, "ota_busy", "OTA is already running.");
+    return;
+  }
+  JsonDocument response;
+  response["ok"] = true;
+  response["message"] = "Checking for firmware update";
+  sendJson(202, response);
+}
+
+void WiFiTransport::handleOtaInstall() {
+  if (_server.header("X-OTA-Key") != String(OTA_KEY)) {
+    sendError(401, "unauthorized", "Invalid OTA key.");
+    return;
+  }
+  if (!OtaOnline::startInstall()) {
+    sendError(409, "ota_busy", "OTA is already running.");
+    return;
+  }
+  JsonDocument response;
+  response["ok"] = true;
+  response["message"] = "Online update started";
+  sendJson(202, response);
 }

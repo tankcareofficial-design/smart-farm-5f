@@ -11,6 +11,7 @@
 #include "AutomationEngine.h"
 #include "EventLog.h"
 #include "WiFiTransport.h"
+#include "OtaOnline.h"
 #include "ClockService.h"
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
@@ -90,6 +91,7 @@ void loop() {
   provisioningResetManager.update();
   protocol.poll();
   wifiTransport.poll();
+  OtaOnline::loop();
   automationEngine.updateOverrides(protocol);
   scheduleAutomationEngine.update(wifiTransport.emergencyLatched());
   systemHealthManager.update(wifiTransport.emergencyLatched());

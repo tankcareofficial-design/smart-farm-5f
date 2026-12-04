@@ -84,3 +84,51 @@ jobs:
         with:
           files: flutter/${{ env.APK_NAME }}
           generate_release_notes: true
+
+  firmware:
+    name: ESP32 firmware (OTA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: build
+    env:
+      FQBN: 'esp32:esp32:esp32s3:FlashMode=qio,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core and ArduinoJson
+        run: |
+          arduino-cli config init
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+          arduino-cli lib install ArduinoJson@7.4.3
+      - name: Compile
+        run: >-
+          arduino-cli compile --fqbn "$FQBN"
+          --output-dir out esp32/SmartFarm_ESP32_5F
+      - name: Make OTA bundle (bin + firmware.json)
+        run: |
+          BUILD=$(grep -oP 'FW_BUILD = \K[0-9]+' esp32/SmartFarm_ESP32_5F/Config.h)
+          VER=$(grep -oP 'FW_VERSION\[\] = "\K[^"]+' esp32/SmartFarm_ESP32_5F/Config.h)
+          TAG="${GITHUB_REF_NAME}"
+          BIN="smartfarm-fw-${BUILD}.bin"
+          cp out/SmartFarm_ESP32_5F.ino.bin "$BIN"
+          SIZE=$(stat -c%s "$BIN")
+          SHA=$(sha256sum "$BIN" | cut -d' ' -f1)
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${BIN}"
+          printf '{"version":"%s","build":%s,"size":%s,"sha256":"%s","url":"%s"}\n' \
+            "$VER" "$BUILD" "$SIZE" "$SHA" "$URL" > firmware.json
+          cat firmware.json
+          echo "BIN=$BIN" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smartfarm-firmware
+          path: |
+            ${{ env.BIN }}
+            firmware.json
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.BIN }}
+            firmware.json

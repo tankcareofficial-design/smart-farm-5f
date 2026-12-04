@@ -54,6 +54,9 @@ class WiFiTransport {
   void handleState();
   void handleRelays();
   void handleSetRelay();
+  void handleOtaStatus();
+  void handleOtaCheck();
+  void handleOtaInstall();
   void handleOtaFinish();
   void handleOtaUpload();
   bool _otaAuthorized = false;

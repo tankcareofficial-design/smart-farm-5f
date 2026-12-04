@@ -4,6 +4,13 @@
 static constexpr char FW_VERSION[] = "0.8.0-5f-r8.14-stability-1";
 // OTA: รหัสส่งใน header X-OTA-Key (เปลี่ยนก่อนใช้งานจริง และให้ตรงกับแอป)
 static constexpr char OTA_KEY[] = "smartfarm-ota";
+// เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้
+static constexpr uint32_t FW_BUILD = 1;
+// OTA ออนไลน์: ดึง manifest จาก Release ล่าสุดของ repo นี้เท่านั้น
+static constexpr char OTA_MANIFEST_URL[] =
+    "https://github.com/tankcareofficial-design/smart-farm-5f/releases/latest/download/firmware.json";
+static constexpr char OTA_URL_PREFIX[] =
+    "https://github.com/tankcareofficial-design/smart-farm-5f/releases/download/";
 static constexpr uint16_t PROTOCOL_VERSION = 1;
 static constexpr char HARDWARE_PROFILE[] = "smart_farm_8ch_v1";
 static constexpr uint8_t ACCESSORY_SCHEMA_VERSION = 2;
@@ -12,7 +19,7 @@ static constexpr uint8_t AUTOMATION_SCHEMA_VERSION = 3;
 static constexpr uint8_t SNAPSHOT_SCHEMA_VERSION = 3;
 static constexpr uint16_t STORAGE_SCHEMA_VERSION = 2;
 static constexpr uint32_t WIFI_PROVISIONING_VERSION = 81202;
-static constexpr bool DEVELOPMENT_CLEAR_WIFI_ON_FIRMWARE_CHANGE = true;
+static constexpr bool DEVELOPMENT_CLEAR_WIFI_ON_FIRMWARE_CHANGE = false;
 static constexpr int FACTORY_RESET_PIN = 0;
 static constexpr uint32_t WIFI_RESET_HOLD_MS = 5000;
 static constexpr uint32_t FACTORY_RESET_HOLD_MS = 10000;
