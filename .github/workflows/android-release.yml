@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
-    branches: [feature/firebase-login-r8.17]
+    branches: [feature/firebase-login-r8.17, candidate/r8.18-cloud-remote-view-20261206]
   # (รันเองได้จากแท็บ Actions เมื่อไฟล์นี้อยู่บน main)
 
 permissions:

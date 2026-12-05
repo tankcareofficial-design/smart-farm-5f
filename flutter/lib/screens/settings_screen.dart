@@ -10,6 +10,7 @@ import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
 import 'account_screen.dart';
+import 'remote_farm_screen.dart';
 import 'update_screen.dart';
 import 'pair_controller_screen.dart';
 
@@ -143,6 +144,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     );
                   },
+                ),
+                const SizedBox(height: 10),
+                SettingsTile(
+                  icon: Icons.travel_explore_rounded,
+                  title: context.l10n.text(
+                    'ดูฟาร์มจากระยะไกล',
+                    'Remote farm view',
+                  ),
+                  subtitle: context.l10n.text(
+                    'ดูสถานะกล่องผ่านอินเทอร์เน็ต (ต้องเข้าสู่ระบบ)',
+                    'See the controller over the internet (sign-in needed)',
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RemoteFarmScreen(
+                        controllerBaseUrl: settings.controllerBaseUrl,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 SettingsTile(

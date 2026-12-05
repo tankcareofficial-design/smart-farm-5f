@@ -172,6 +172,27 @@ class Esp32HttpService {
   }
 
 
+  /// ส่งบัญชีคลาวด์ให้กล่อง (ใช้รหัสเดียวกับ OTA)
+  Future<Map<String, dynamic>> configureCloud({
+    required String apiKey,
+    required String projectId,
+    required String email,
+    required String password,
+    String key = 'smartfarm-ota',
+  }) => _postJson(
+    '/api/v3/cloud/config',
+    <String, dynamic>{
+      'apiKey': apiKey,
+      'projectId': projectId,
+      'email': email,
+      'password': password,
+    },
+    headers: <String, String>{'X-OTA-Key': key},
+  );
+
+  Future<Map<String, dynamic>> getCloudStatus() =>
+      _getJson('/api/v3/cloud/status');
+
   Future<Map<String, dynamic>> _getJsonWithRetry(String path) async {
     const delays = <Duration>[
       Duration.zero,
@@ -212,22 +233,23 @@ class Esp32HttpService {
 
   Future<Map<String, dynamic>> _postJson(
     String path,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    Map<String, String> headers = const <String, String>{},
+  }) async {
     try {
       if (kDebugMode) {
         final safeBody = Map<String, dynamic>.from(body);
-        if (path == '/api/wifi/connect' && safeBody.containsKey('password')) {
-          safeBody['password'] = '***';
-        }
+        if (safeBody.containsKey('password')) safeBody['password'] = '***';
+        if (safeBody.containsKey('apiKey')) safeBody['apiKey'] = '***';
         debugPrint('[ESP32 HTTP] POST $path ${jsonEncode(safeBody)}');
       }
       final response = await _client
           .post(
             _uri(path),
-            headers: const <String, String>{
+            headers: <String, String>{
               'Accept': 'application/json',
               'Content-Type': 'application/json',
+              ...headers,
             },
             body: jsonEncode(body),
           )

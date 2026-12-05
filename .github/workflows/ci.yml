@@ -9,6 +9,7 @@ on:
       - candidate/r8.16-irrigation-zone-preview-20261110
       - candidate/r8.17-app-zone-simulator-20261121
       - feature/firebase-login-r8.17
+      - candidate/r8.18-cloud-remote-view-20261206
   workflow_dispatch:
 
 permissions:
@@ -20,6 +21,17 @@ env:
   FARMCART_ARDUINOJSON: 'ArduinoJson@7.4.3'
 
 jobs:
+  host-tests:
+    name: Firmware host tests (cloud payload)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run
+        working-directory: esp32/tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_cloud_payload.cpp -o test_cloud_payload
+          ./test_cloud_payload
+
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest

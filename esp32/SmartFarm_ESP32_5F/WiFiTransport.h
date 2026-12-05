@@ -59,6 +59,9 @@ class WiFiTransport {
   void handleOtaInstall();
   void handleOtaFinish();
   void handleOtaUpload();
+  void handleCloudStatus();
+  void handleCloudConfig();
+  void handleCloudClear();
   bool _otaAuthorized = false;
   bool _otaFailed = false;
   String _otaError;

@@ -12,6 +12,7 @@
 #include "EventLog.h"
 #include "WiFiTransport.h"
 #include "OtaOnline.h"
+#include "CloudReporter.h"
 #include "ClockService.h"
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
@@ -36,6 +37,24 @@ static String createDeviceId() {
   snprintf(buffer, sizeof(buffer), "sf-%04X%08X",
            static_cast<uint16_t>(chipId >> 32), static_cast<uint32_t>(chipId));
   return String(buffer);
+}
+
+// คัดลอกสถานะให้ CloudReporter (ไม่ต่อเน็ตใน loop)
+static void feedCloudReporter() {
+  static uint32_t lastMs = 0;
+  const uint32_t now = millis();
+  if (now - lastMs < 1000) return;
+  lastMs = now;
+  CloudSnapshot s;
+  for (size_t i = 0; i < RELAY_COUNT && i < 8; ++i) {
+    if (relayManager.get(i)) s.relayMask |= static_cast<uint8_t>(1U << i);
+  }
+  s.emergency = wifiTransport.emergencyLatched();
+  s.soil = stateManager.soilMoisture();
+  s.temp = stateManager.temperature();
+  s.hum = stateManager.hasHumidity() ? stateManager.humidity() : NAN;
+  s.rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+  CloudReporter::update(s);
 }
 
 void setup() {
@@ -65,6 +84,7 @@ void setup() {
   protocol.begin(deviceId, preferences, sensorRegistry, relayManager,
                  stateManager, automationEngine, eventLog);
   wifiTransport.begin(deviceId, relayManager, stateManager, automationEngine, protocol, clockService, scheduleAutomationEngine, systemHealthManager);
+  CloudReporter::begin(deviceId);
 
   Serial.println();
   Serial.println("Smart Farm+ Controller");
@@ -96,5 +116,6 @@ void loop() {
   scheduleAutomationEngine.update(wifiTransport.emergencyLatched());
   systemHealthManager.update(wifiTransport.emergencyLatched());
   stateManager.update(protocol);
+  feedCloudReporter();
   delay(2);
 }

@@ -1,4 +1,5 @@
 #include "WiFiTransport.h"
+#include "CloudReporter.h"
 #include "Config.h"
 #include "Protocol.h"
 #include <ArduinoJson.h>
@@ -93,6 +94,9 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
   _server.on("/api/v3/ota/check", HTTP_POST, [this]() { handleOtaCheck(); });
   _server.on("/api/v3/ota/install", HTTP_POST, [this]() { handleOtaInstall(); });
+  _server.on("/api/v3/cloud/status", HTTP_GET, [this]() { handleCloudStatus(); });
+  _server.on("/api/v3/cloud/config", HTTP_POST, [this]() { handleCloudConfig(); });
+  _server.on("/api/v3/cloud/clear", HTTP_POST, [this]() { handleCloudClear(); });
   _server.on("/api/v3/ota", HTTP_POST, [this]() { handleOtaFinish(); },
              [this]() { handleOtaUpload(); });
 
@@ -802,4 +806,48 @@ void WiFiTransport::handleOtaInstall() {
   response["ok"] = true;
   response["message"] = "Online update started";
   sendJson(202, response);
+}
+
+// ---- คลาวด์ (Firestore) : แอปตั้งค่าตอนอยู่ใกล้กล่อง ----
+void WiFiTransport::handleCloudStatus() {
+  JsonDocument response;
+  response["ok"] = true;
+  CloudReporter::writeJson(response["cloud"].to<JsonObject>());
+  sendJson(200, response);
+}
+
+void WiFiTransport::handleCloudConfig() {
+  // ใช้รหัสเดียวกับ OTA: กันเครื่องอื่นใน LAN เปลี่ยนบัญชีคลาวด์ของกล่อง
+  if (_server.header("X-OTA-Key") != String(OTA_KEY)) {
+    sendError(401, "unauthorized", "Invalid key.");
+    return;
+  }
+  JsonDocument request;
+  if (deserializeJson(request, _server.arg("plain"))) {
+    sendError(400, "invalid_json", "Invalid JSON.");
+    return;
+  }
+  String errorCode;
+  if (!CloudReporter::configure(request["apiKey"] | "", request["projectId"] | "",
+                                request["email"] | "", request["password"] | "",
+                                errorCode)) {
+    sendError(400, errorCode.c_str(), "Invalid cloud settings.");
+    return;
+  }
+  JsonDocument response;
+  response["ok"] = true;
+  response["deviceId"] = _deviceId;
+  CloudReporter::writeJson(response["cloud"].to<JsonObject>());
+  sendJson(200, response);
+}
+
+void WiFiTransport::handleCloudClear() {
+  if (_server.header("X-OTA-Key") != String(OTA_KEY)) {
+    sendError(401, "unauthorized", "Invalid key.");
+    return;
+  }
+  CloudReporter::clear();
+  JsonDocument response;
+  response["ok"] = true;
+  sendJson(200, response);
 }

@@ -1,0 +1,70 @@
+วิธีวางกฎ Firestore ของ Smart Farm+ (สำรองข้อมูล + ดูฟาร์มจากระยะไกล)
+Firebase Console > Firestore Database > แท็บ Rules > ลบของเดิมทั้งหมด > วางข้อความระหว่างเส้นนี้ > Publish
+------------------------------------------------------------
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // สำรองรายการอุปกรณ์: แต่ละคนเข้าถึงได้เฉพาะเอกสารของตัวเอง
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // สถานะกล่อง: เจ้าของอ่านได้ กล่อง (บัญชีเฉพาะของกล่อง) เขียนได้เฉพาะค่าที่รายงาน
+    match /devices/{devId} {
+      allow get: if request.auth != null
+          && (resource.data.ownerUid == request.auth.uid
+              || resource.data.deviceUid == request.auth.uid);
+      allow list: if request.auth != null
+          && resource.data.ownerUid == request.auth.uid;
+
+      // แอปผูกกล่องกับบัญชีครั้งแรก
+      allow create: if request.auth != null
+          && devId.matches('sf-[0-9A-F]{12}')
+          && request.resource.data.keys().hasOnly(['ownerUid', 'deviceUid', 'name', 'linkedAt'])
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.deviceUid is string
+          && request.resource.data.deviceUid.size() > 0
+          && request.resource.data.deviceUid.size() <= 128
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.linkedAt == request.time;
+
+      // เจ้าของเชื่อมซ้ำ (เปลี่ยนบัญชีกล่อง/ชื่อ) — เปลี่ยนเจ้าของไม่ได้
+      allow update: if request.auth != null
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['deviceUid', 'name', 'linkedAt'])
+          && request.resource.data.deviceUid is string
+          && request.resource.data.deviceUid.size() > 0
+          && request.resource.data.deviceUid.size() <= 128
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.linkedAt == request.time;
+
+      // กล่องรายงานสถานะ (เฉพาะฟิลด์เหล่านี้ และ lastSeen ต้องเป็นเวลาเซิร์ฟเวอร์)
+      allow update: if request.auth != null
+          && resource.data.deviceUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'lastSeen'])
+          && request.resource.data.relays is int
+          && request.resource.data.relays >= 0 && request.resource.data.relays <= 255
+          && request.resource.data.emergency is bool
+          && (request.resource.data.soil == null || request.resource.data.soil is number)
+          && (request.resource.data.temp == null || request.resource.data.temp is number)
+          && (request.resource.data.hum == null || request.resource.data.hum is number)
+          && request.resource.data.rssi is int
+          && request.resource.data.fw is string
+          && request.resource.data.fw.size() <= 48
+          && request.resource.data.build is int
+          && request.resource.data.lastSeen == request.time;
+
+      allow delete: if request.auth != null
+          && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}
+------------------------------------------------------------
