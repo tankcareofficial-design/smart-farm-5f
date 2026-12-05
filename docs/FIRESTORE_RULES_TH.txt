@@ -49,7 +49,7 @@ service cloud.firestore {
       allow update: if request.auth != null
           && resource.data.deviceUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'lastSeen'])
+               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen'])
           && request.resource.data.relays is int
           && request.resource.data.relays >= 0 && request.resource.data.relays <= 255
           && request.resource.data.emergency is bool
@@ -60,6 +60,8 @@ service cloud.firestore {
           && request.resource.data.fw is string
           && request.resource.data.fw.size() <= 48
           && request.resource.data.build is int
+          && request.resource.data.ip is string
+          && request.resource.data.ip.size() <= 15
           && request.resource.data.lastSeen == request.time;
 
       allow delete: if request.auth != null

@@ -39,7 +39,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_text('จับคู่ Controller', 'Pair Controller')),
+        title: Text(_text('จับคู่กล่องควบคุม', 'Pair Controller')),
         leading: IconButton(
           onPressed: _handleBack,
           icon: const Icon(Icons.arrow_back_rounded),
@@ -88,11 +88,11 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
           step: 1,
           totalSteps: 4,
           title: _text(
-            'เชื่อมต่อ Wi-Fi ของ Controller',
+            'เชื่อมต่อ Wi-Fi ของกล่องควบคุม',
             'Connect to the controller Wi-Fi',
           ),
           subtitle: _text(
-            'เปิด Controller แล้วเชื่อมโทรศัพท์เข้ากับ Wi-Fi SmartFarm-xxxxxx โดยใช้รหัสที่พิมพ์ไว้ข้างกล่อง',
+            'เปิดกล่องควบคุม แล้วเชื่อมโทรศัพท์เข้ากับ Wi-Fi SmartFarm-xxxxxx โดยใช้รหัสที่พิมพ์ไว้ข้างกล่อง',
             'Turn on the controller, then connect your phone to SmartFarm-xxxxxx using the password printed on the box.',
           ),
         ),
@@ -165,7 +165,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         PairStepHeader(
           step: 1,
           totalSteps: 4,
-          title: _text('ยังไม่พบ Controller', 'Controller not found'),
+          title: _text('ยังไม่พบกล่องควบคุม', 'Controller not found'),
           subtitle: _text(
             'ตรวจสอบว่าโทรศัพท์เชื่อมอยู่กับ SmartFarm-xxxxxx ไม่ใช่ Wi-Fi บ้านหรืออินเทอร์เน็ตมือถือ',
             'Make sure the phone is connected to SmartFarm-xxxxxx, not home Wi-Fi or mobile data.',
@@ -197,7 +197,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
           totalSteps: 4,
           title: _text('เลือก Wi-Fi', 'Choose Wi-Fi'),
           subtitle: _text(
-            'Controller จะเชื่อมต่อเครือข่ายนี้หลังตั้งค่าเสร็จ',
+            'กล่องควบคุมจะเชื่อมต่อเครือข่ายนี้หลังตั้งค่าเสร็จ',
             'The controller will connect to this network after setup.',
           ),
         ),
@@ -298,7 +298,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         const SizedBox(height: 12),
         Text(
           _text(
-            'ข้อมูลนี้จะถูกส่งตรงไปยัง Controller ในขั้นตอนของจริง',
+            'รหัสผ่านนี้จะส่งให้กล่องควบคุมเท่านั้น',
             'This credential will be sent directly to the controller in the real setup.',
           ),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -322,9 +322,9 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         PairStepHeader(
           step: 4,
           totalSteps: 4,
-          title: _text('กำลังตั้งค่า Controller', 'Setting up controller'),
+          title: _text('กำลังตั้งค่ากล่องควบคุม', 'Setting up controller'),
           subtitle: _text(
-            'กรุณาอย่าปิดแอปหรือ Controller',
+            'กรุณาอย่าปิดแอปหรือกล่องควบคุม',
             'Do not close the app or turn off the controller.',
           ),
         ),

@@ -13,6 +13,7 @@ class CloudDevice {
     this.temp,
     this.hum,
     this.firmware = '',
+    this.ip = '',
   });
 
   /// กล่องส่ง heartbeat ทุก 1 นาที เกิน 3 นาทีถือว่าออฟไลน์
@@ -27,6 +28,9 @@ class CloudDevice {
   final double? temp;
   final double? hum;
   final String firmware;
+
+  /// IP ในบ้าน ('' ถ้ายังไม่รู้)
+  final String ip;
 
   bool get hasReported => lastSeen != null;
 
@@ -58,6 +62,7 @@ class CloudDevice {
       temp: _num(m['temp']),
       hum: _num(m['hum']),
       firmware: m['fw'] is String ? m['fw'] as String : '',
+      ip: m['ip'] is String ? m['ip'] as String : '',
     );
   }
 }
@@ -92,6 +97,9 @@ abstract class CloudFarmService {
     required String deviceUid,
     required String name,
   });
+
+  /// เปลี่ยนชื่อกล่อง (เจ้าของ)
+  Future<void> rename(String deviceId, String name);
 
   /// ยกเลิกการเชื่อม (ลบเอกสาร กล่องจะเขียนต่อไม่ได้)
   Future<void> unlink(String deviceId);

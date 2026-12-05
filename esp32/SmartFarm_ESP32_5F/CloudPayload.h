@@ -14,6 +14,7 @@ struct CloudSnapshot {
   float temp = NAN;        // °C
   float hum = NAN;         // %
   int rssi = 0;            // dBm (ไม่ใช้ตัดสินว่าเปลี่ยน)
+  char ip[16] = "";        // IP ในบ้าน ให้แอปแตะการ์ดแล้วคุยกับกล่องตรงได้
 };
 
 // ระยะเวลา (ms)
@@ -30,7 +31,21 @@ inline bool floatMoved(float a, float b, float step) {
 }
 
 inline bool stateChanged(const CloudSnapshot &now, const CloudSnapshot &sent) {
-  return now.relayMask != sent.relayMask || now.emergency != sent.emergency;
+  return now.relayMask != sent.relayMask || now.emergency != sent.emergency ||
+         strncmp(now.ip, sent.ip, sizeof(now.ip)) != 0;
+}
+
+// รับเฉพาะ IPv4 เช่น 192.168.1.20
+inline bool validIp(const char *s) {
+  if (!s) return false;
+  size_t n = 0;
+  int dots = 0;
+  for (; s[n]; ++n) {
+    if (n >= 15) return false;
+    if (s[n] == '.') ++dots;
+    else if (s[n] < '0' || s[n] > '9') return false;
+  }
+  return n >= 7 && dots == 3;
 }
 
 inline bool sensorsMoved(const CloudSnapshot &now, const CloudSnapshot &sent) {
@@ -111,8 +126,9 @@ inline size_t buildCommitBody(char *buf, size_t cap, const char *projectId,
   addDouble(o, "hum", s.hum, true);
   o.add("\"rssi\":{\"integerValue\":\"%d\"},", s.rssi);
   o.add("\"fw\":{\"stringValue\":\"%s\"},", fwVersion);
-  o.add("\"build\":{\"integerValue\":\"%u\"}", (unsigned)fwBuild);
-  o.add("}},\"updateMask\":{\"fieldPaths\":[\"relays\",\"emergency\",\"soil\",\"temp\",\"hum\",\"rssi\",\"fw\",\"build\"]},");
+  o.add("\"build\":{\"integerValue\":\"%u\"},", (unsigned)fwBuild);
+  o.add("\"ip\":{\"stringValue\":\"%s\"}", validIp(s.ip) ? s.ip : "");
+  o.add("}},\"updateMask\":{\"fieldPaths\":[\"relays\",\"emergency\",\"soil\",\"temp\",\"hum\",\"rssi\",\"fw\",\"build\",\"ip\"]},");
   o.add("\"updateTransforms\":[{\"fieldPath\":\"lastSeen\",\"setToServerValue\":\"REQUEST_TIME\"}],");
   o.add("\"currentDocument\":{\"exists\":true}}]}");
   if (!o.ok) {

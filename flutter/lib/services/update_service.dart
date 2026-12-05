@@ -98,7 +98,7 @@ class UpdateService {
     final length = await file.length();
     if (length < 100 * 1024) return 'ไฟล์เล็กผิดปกติ ไม่ใช่เฟิร์มแวร์';
     final head = await file.openRead(0, 1).first;
-    if (head.first != 0xE9) return 'ไม่ใช่ไฟล์ .bin ของ ESP32';
+    if (head.first != 0xE9) return 'ไฟล์นี้ไม่ใช่ไฟล์อัปเดตของกล่องควบคุม';
     final req = http.MultipartRequest('POST', Uri.parse('$base/api/v3/ota'))
       ..headers['X-OTA-Key'] = key
       ..files.add(

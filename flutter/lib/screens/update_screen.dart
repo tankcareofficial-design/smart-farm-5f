@@ -134,7 +134,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
       case 'ota_busy':
         return _t('กล่องกำลังทำงานอัปเดตอยู่', 'An update is already running');
       case 'unauthorized':
-        return _t('รหัส OTA ไม่ถูกต้อง', 'Invalid OTA key');
+        return _t('รหัสสำหรับอัปเดตไม่ถูกต้อง', 'Invalid OTA key');
       case 'sha256_mismatch':
         return _t(
           'ไฟล์เฟิร์มแวร์ไม่ตรงค่าตรวจสอบ ยกเลิกแล้ว (เฟิร์มแวร์เดิมยังอยู่)',

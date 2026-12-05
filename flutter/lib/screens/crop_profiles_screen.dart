@@ -351,7 +351,7 @@ class _CropProfileDetailScreenState extends State<CropProfileDetailScreen> {
             icon: const Icon(Icons.lock_outline_rounded),
             label: Text(
               l10n.text(
-                'ใช้งานกับ Controller (ยังไม่เปิดใช้)',
+                'ใช้งานกับกล่องควบคุม (ยังไม่เปิดใช้)',
                 'Apply to controller (not yet enabled)',
               ),
             ),

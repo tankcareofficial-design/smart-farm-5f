@@ -7,7 +7,7 @@ import '../core/theme/sf_animation.dart';
 import '../core/theme/sf_colors.dart';
 import '../core/theme/sf_text_styles.dart';
 import '../stores/settings_store.dart';
-import 'main_screen.dart';
+import 'auth_gate.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.settingsStore});
@@ -57,7 +57,7 @@ class _SplashScreenState extends State<SplashScreen> {
       PageRouteBuilder<void>(
         transitionDuration: SFAnimation.normal,
         pageBuilder: (context, animation, secondaryAnimation) {
-          return MainScreen(settingsStore: widget.settingsStore);
+          return AuthGate(settingsStore: widget.settingsStore);
         },
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);

@@ -175,6 +175,7 @@ void worker(void *) {
   uint32_t lastSentMs = 0;
   uint32_t backoffMs = 0;
   uint32_t nextTryMs = 0;
+  uint32_t configAtMs = 0;
 
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
@@ -191,6 +192,7 @@ void worker(void *) {
       hasSent = false;
       backoffMs = 0;
       nextTryMs = 0;
+      configAtMs = millis();
       g_error[0] = '\0';
     }
     const uint32_t now = millis();
@@ -248,6 +250,8 @@ void worker(void *) {
     } else {
       if (r == 1) token = "";
       backoffMs = nextBackoff(backoffMs);
+      // ช่วง 30 นาทีแรกหลังตั้งค่า แอปอาจยังผูกกล่องไม่เสร็จ (404/403) -> ลองถี่ขึ้น
+      if (millis() - configAtMs < 1800000UL && backoffMs > 30000UL) backoffMs = 30000UL;
       nextTryMs = millis() + backoffMs;
     }
   }

@@ -27,7 +27,7 @@ class SensorsScreen extends StatelessWidget {
                         Text(
                           controller.connected
                               ? 'ยังไม่มีข้อมูลจากเซ็นเซอร์จริง'
-                              : 'ยังไม่ได้เชื่อมต่อ Controller',
+                              : 'ยังไม่ได้เชื่อมต่อกล่องควบคุม',
                           textAlign: TextAlign.center,
                         ),
                       ],

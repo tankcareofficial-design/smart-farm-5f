@@ -37,9 +37,18 @@ int main() {
   a = b; a.rssi = -40; b.rssi = -90;
   CHECK(!shouldSend(a, b, true, 59000));
 
+  // IP change counts as a state change
+  a = b; snprintf(a.ip, sizeof(a.ip), "192.168.1.20");
+  CHECK(shouldSend(a, b, true, 5000));
+  CHECK(validIp("192.168.1.20"));
+  CHECK(!validIp("192.168.1"));
+  CHECK(!validIp("1.2.3.4\"x"));
+  CHECK(!validIp(""));
+
   // body
   CloudSnapshot s;
   s.relayMask = 5; s.emergency = false; s.soil = 45.26f; s.temp = NAN; s.hum = 70.0f; s.rssi = -61;
+  snprintf(s.ip, sizeof(s.ip), "10.0.0.7");
   char buf[1400];
   const size_t n = buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "0.9.0-5f-r8.18-cloud-1", 2);
   CHECK(n > 0 && n == strlen(buf));
@@ -50,6 +59,8 @@ int main() {
   CHECK(strstr(buf, "\"rssi\":{\"integerValue\":\"-61\"}") != nullptr);
   CHECK(strstr(buf, "\"setToServerValue\":\"REQUEST_TIME\"") != nullptr);
   CHECK(strstr(buf, "\"currentDocument\":{\"exists\":true}") != nullptr);
+  CHECK(strstr(buf, "\"ip\":{\"stringValue\":\"10.0.0.7\"}") != nullptr);
+  CHECK(strstr(buf, "\"build\",\"ip\"]") != nullptr);
   // balanced braces / brackets
   int br = 0, sq = 0;
   for (const char *p = buf; *p; ++p) { br += (*p == '{') - (*p == '}'); sq += (*p == '[') - (*p == ']'); CHECK(br >= 0 && sq >= 0); }

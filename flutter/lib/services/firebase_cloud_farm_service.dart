@@ -111,6 +111,18 @@ class FirebaseCloudFarmService implements CloudFarmService {
   }
 
   @override
+  Future<void> rename(String deviceId, String name) async {
+    try {
+      await FirebaseFirestore.instance
+          .doc('devices/$deviceId')
+          .update({'name': name, 'linkedAt': FieldValue.serverTimestamp()})
+          .timeout(_wait);
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
   Future<void> unlink(String deviceId) async {
     try {
       await FirebaseFirestore.instance

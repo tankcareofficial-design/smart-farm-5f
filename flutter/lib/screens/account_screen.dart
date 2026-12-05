@@ -296,8 +296,8 @@ class _AccountScreenState extends State<AccountScreen> {
     _note(
       Icons.cloud_done_rounded,
       _t(
-        'สำรองเฉพาะรายการอุปกรณ์ในแอป การสั่งงานรีเลย์ยังทำผ่านกล่องโดยตรง (การควบคุมผ่านอินเทอร์เน็ตเป็นงานในอนาคต)',
-        'Only the app device list is backed up. Relays are still controlled via the controller directly (internet control is future work).',
+        'ดูสถานะฟาร์มจากนอกบ้านได้ที่หน้า "ฟาร์มของฉัน" ส่วนการเปิด-ปิดอุปกรณ์ทำได้เมื่อโทรศัพท์อยู่ใกล้กล่อง',
+        'See your farm from anywhere on "My farm". Switching outputs works when the phone is near the box.',
       ),
     ),
     if (_error != null) _msg(_error!, const Color(0xFFD32F2F)),

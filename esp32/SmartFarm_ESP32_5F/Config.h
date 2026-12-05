@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-1";
+static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-2";
 // OTA: รหัสส่งใน header X-OTA-Key (เปลี่ยนก่อนใช้งานจริง และให้ตรงกับแอป)
 static constexpr char OTA_KEY[] = "smartfarm-ota";
 // เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้

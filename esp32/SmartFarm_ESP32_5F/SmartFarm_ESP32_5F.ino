@@ -54,6 +54,9 @@ static void feedCloudReporter() {
   s.temp = stateManager.temperature();
   s.hum = stateManager.hasHumidity() ? stateManager.humidity() : NAN;
   s.rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+  if (WiFi.status() == WL_CONNECTED) {
+    snprintf(s.ip, sizeof(s.ip), "%s", WiFi.localIP().toString().c_str());
+  }
   CloudReporter::update(s);
 }
 

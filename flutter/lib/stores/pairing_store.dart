@@ -78,7 +78,7 @@ class PairingStore extends ChangeNotifier {
       _controllers = const <ControllerCandidate>[];
       _wifiNetworks = const <WifiNetwork>[];
       _error =
-          'ยังติดต่อ Controller ไม่ได้ กรุณาเชื่อม Wi-Fi SmartFarm-xxxxxx ด้วยรหัสบนกล่อง แล้วกดเชื่อมต่ออีกครั้ง: $error';
+          'ยังติดต่อกล่องควบคุม ไม่ได้ กรุณาเชื่อม Wi-Fi SmartFarm-xxxxxx ด้วยรหัสบนกล่อง แล้วกดเชื่อมต่ออีกครั้ง';
       _stage = PairingStage.selectController;
     } finally {
       _busy = false;
@@ -104,7 +104,7 @@ class PairingStore extends ChangeNotifier {
         _error = 'ไม่พบเครือข่าย Wi-Fi';
       }
     } catch (error) {
-      _error = 'กล่องควบคุมค้นหา Wi-Fi ไม่สำเร็จ: $error';
+      _error = 'กล่องควบคุมค้นหา Wi-Fi ไม่สำเร็จ กรุณาลองอีกครั้ง';
     } finally {
       _busy = false;
       notifyListeners();
@@ -158,7 +158,7 @@ class PairingStore extends ChangeNotifier {
       _progress = 1;
       _stage = PairingStage.success;
     } catch (error) {
-      _error = 'ตั้งค่า Wi-Fi ไม่สำเร็จ: $error';
+      _error = 'ตั้งค่า Wi-Fi ไม่สำเร็จ กรุณาตรวจสอบรหัสผ่านแล้วลองอีกครั้ง';
       _stage = PairingStage.enterPassword;
     } finally {
       _busy = false;

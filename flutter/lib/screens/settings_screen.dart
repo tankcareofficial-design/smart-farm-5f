@@ -10,7 +10,6 @@ import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
 import 'account_screen.dart';
-import 'remote_farm_screen.dart';
 import 'update_screen.dart';
 import 'pair_controller_screen.dart';
 
@@ -45,7 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Text(
                 context.l10n.text(
-                  'จัดการสวน Controller เครือข่าย และแอป',
+                  'จัดการสวน กล่องควบคุม Wi-Fi และแอป',
                   'Manage farm, controller, network and app',
                 ),
                 style: Theme.of(context).textTheme.bodySmall,
@@ -65,7 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 20),
                 _SettingsSectionTitle(
                   title: context.l10n.text(
-                    'สวนและ Controller',
+                    'สวนและกล่องควบคุม',
                     'Farm and Controller',
                   ),
                   subtitle: context.l10n.text(
@@ -97,7 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: settings.controllerConfigured
                       ? '${settings.controllerName} • ${settings.wifiName ?? context.l10n.text('ยังไม่ทราบเครือข่าย', 'Network unknown')}'
                       : context.l10n.text(
-                          'กดเพื่อเพิ่ม Controller',
+                          'กดเพื่อเพิ่มกล่องควบคุม',
                           'Tap to add a controller',
                         ),
                   iconColor: settings.controllerOnline
@@ -130,8 +129,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ? auth.user!.email
                           : auth.available
                           ? context.l10n.text(
-                              'ยังไม่ได้เข้าสู่ระบบ (ไม่บังคับ)',
-                              'Not signed in (optional)',
+                              'ยังไม่ได้เข้าสู่ระบบ',
+                              'Not signed in',
                             )
                           : context.l10n.text(
                               'ใช้งานแบบออฟไลน์',
@@ -147,30 +146,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 10),
                 SettingsTile(
-                  icon: Icons.travel_explore_rounded,
-                  title: context.l10n.text(
-                    'ดูฟาร์มจากระยะไกล',
-                    'Remote farm view',
-                  ),
-                  subtitle: context.l10n.text(
-                    'ดูสถานะกล่องผ่านอินเทอร์เน็ต (ต้องเข้าสู่ระบบ)',
-                    'See the controller over the internet (sign-in needed)',
-                  ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RemoteFarmScreen(
-                        controllerBaseUrl: settings.controllerBaseUrl,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SettingsTile(
                   icon: Icons.system_update_rounded,
                   title: context.l10n.text('อัปเดต', 'Updates'),
                   subtitle: context.l10n.text(
-                    'อัปเดตแอปและเฟิร์มแวร์กล่อง (OTA)',
-                    'App and controller firmware (OTA)',
+                    'อัปเดตแอปและกล่องควบคุมให้เป็นรุ่นล่าสุด',
+                    'Keep the app and controller up to date',
                   ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -640,7 +620,7 @@ class _SettingsHeader extends StatelessWidget {
                 const SizedBox(height: 7),
                 Text(
                   context.l10n.text(
-                    'ระบบพร้อมสำหรับการตั้งค่า Controller',
+                    'ระบบพร้อมสำหรับการตั้งค่ากล่องควบคุม',
                     'Ready to configure the controller',
                   ),
                   style: const TextStyle(
