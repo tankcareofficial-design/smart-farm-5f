@@ -1,11 +1,11 @@
 #pragma once
 #include <Arduino.h>
 
-static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-3";
+static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-4";
 // OTA: รหัสส่งใน header X-OTA-Key (เปลี่ยนก่อนใช้งานจริง และให้ตรงกับแอป)
 static constexpr char OTA_KEY[] = "smartfarm-ota";
 // เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้
-static constexpr uint32_t FW_BUILD = 3;
+static constexpr uint32_t FW_BUILD = 4;
 // OTA ออนไลน์: ดึง manifest จาก Release ล่าสุดของ repo นี้เท่านั้น
 static constexpr char OTA_MANIFEST_URL[] =
     "https://github.com/tankcareofficial-design/smart-farm-5f/releases/latest/download/firmware.json";

@@ -1,18 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../core/localization/app_localizations.dart';
 import '../core/theme/sf_colors.dart';
 import '../services/auth_scope.dart';
 import '../services/cloud_farm_service.dart';
+import '../services/cloud_tunnel.dart';
+import '../services/firestore_tunnel_transport.dart';
 import '../services/firebase_cloud_farm_service.dart';
 import '../stores/settings_store.dart';
 import '../widgets/friendly.dart';
 import 'account_screen.dart';
 import 'add_controller_screen.dart';
 import 'main_screen.dart';
-import 'remote_control_screen.dart';
 
 /// หน้าแรกหลังเข้าสู่ระบบ: "ฟาร์มของฉัน" (แบบแอปกล้อง)
 /// แตะการ์ดเพื่อเปิดหน้าควบคุมกล่อง, ปุ่มใหญ่ "เพิ่มกล่อง"
@@ -24,6 +26,8 @@ class HomeScreen extends StatefulWidget {
     this.clock,
     this.openAdd,
     this.openController,
+    this.probeLocal,
+    this.tunnel,
   });
 
   final SettingsStore settingsStore;
@@ -33,6 +37,10 @@ class HomeScreen extends StatefulWidget {
   final DateTime Function()? clock;
   final Future<AddedController?> Function(BuildContext context)? openAdd;
   final void Function(BuildContext context, CloudDevice device)? openController;
+
+  /// inject ในเทสต์: ตรวจว่าอยู่ใกล้กล่องไหม / สร้างท่อเน็ต
+  final Future<bool> Function(String baseUrl)? probeLocal;
+  final TunnelTransport Function(String deviceId)? tunnel;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -83,58 +91,70 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// แตะการ์ด: เปิดหน้าสั่งงานผ่านอินเทอร์เน็ต (ใช้ได้จากที่ไหนก็ได้)
+  /// ใกล้กล่อง (Wi-Fi เดียวกัน) -> คุยตรง ไกลกล่อง -> คุยผ่านอินเทอร์เน็ต (Firebase)
+  /// เปิดแอปเดิม (หน้าหลัก/อุปกรณ์/เซ็นเซอร์/ตั้งค่า) เหมือนกันทั้งสองแบบ
+  Future<bool> _reachable(String url) async {
+    if (widget.probeLocal != null) return widget.probeLocal!(url);
+    try {
+      final r = await http
+          .get(Uri.parse('$url/api/device'))
+          .timeout(const Duration(milliseconds: 1500));
+      return r.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _open(CloudDevice d) async {
     if (widget.openController != null) {
       widget.openController!(context, d);
       return;
     }
-    final uid = AuthScope.of(context).user?.uid;
-    if (uid == null) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => RemoteControlScreen(
-          cloud: _cloud,
-          uid: uid,
-          deviceId: d.id,
-          onOpenLocal: () => _openLocal(d),
-        ),
-      ),
-    );
-  }
-
-  /// หน้าตั้งค่า/ตารางเวลาเดิม คุยกับกล่องตรงผ่าน Wi-Fi (ต้องอยู่ใกล้กล่อง)
-  Future<void> _openLocal(CloudDevice d) async {
-    final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
+    final uid = AuthScope.of(context).user?.uid;
     final saved = widget.settingsStore.settings;
-    final url = d.ip.isNotEmpty
-        ? 'http://${d.ip}'
-        : (saved.controllerId == d.id ? saved.controllerBaseUrl : '');
-    if (url.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            _t(
-              'ต้องอยู่ใกล้กล่องและต่อ Wi-Fi เดียวกับกล่อง จึงจะตั้งค่าได้ กรุณาลองใหม่เมื่ออยู่ที่บ้าน',
-              'Settings need you to be near the box on the same Wi-Fi. Please try again at home.',
-            ),
-            style: const TextStyle(fontSize: 16),
-          ),
+    final ip = d.ip.isNotEmpty
+        ? d.ip
+        : (saved.controllerId == d.id
+              ? Uri.tryParse(saved.controllerBaseUrl)?.host ?? ''
+              : '');
+    final near = ip.isNotEmpty && await _reachable('http://$ip');
+    if (!mounted) return;
+    if (near) {
+      await widget.settingsStore.saveRealController(
+        controllerId: d.id,
+        controllerName: d.name,
+        wifiName: saved.wifiName ?? '',
+        controllerBaseUrl: 'http://$ip',
+      );
+      if (!mounted) return;
+      await nav.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => MainScreen(settingsStore: widget.settingsStore),
         ),
       );
       return;
     }
-    await widget.settingsStore.saveRealController(
-      controllerId: d.id,
-      controllerName: d.name,
-      wifiName: saved.wifiName ?? '',
-      controllerBaseUrl: url,
-    );
-    if (!mounted) return;
-    nav.push(
+    if (!d.isOnline(_now()) || uid == null) {
+      _snack(
+        _t(
+          'กล่องออฟไลน์อยู่ จึงเปิดจากระยะไกลไม่ได้ กล่องยังทำงานตามตารางเวลาเดิมตามปกติ',
+          'The box is offline, so it cannot be opened remotely. It keeps following its schedule.',
+        ),
+      );
+      return;
+    }
+    await nav.push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => MainScreen(settingsStore: widget.settingsStore),
+        builder: (_) => MainScreen(
+          settingsStore: widget.settingsStore,
+          cloudRoute: CloudRoute(
+            deviceId: d.id,
+            name: d.name,
+            transport: widget.tunnel?.call(d.id) ?? FirestoreTunnelTransport(d.id),
+            markLive: () => _cloud.markLive(d.id),
+          ),
+        ),
       ),
     );
   }

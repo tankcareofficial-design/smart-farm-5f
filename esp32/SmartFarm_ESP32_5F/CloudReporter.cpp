@@ -21,6 +21,9 @@ CloudCommand g_cmd;              // จาก worker -> loop() (ป้องก�
 volatile bool g_cmdReady = false;
 CloudAck g_ack;                  // จาก loop() -> worker (ป้องกันด้วย g_mux)
 char g_lastCmdId[25] = "";       // เฉพาะ worker
+char g_lastRpcId[25] = "";       // เฉพาะ worker
+volatile uint32_t g_rpcCount = 0;
+constexpr size_t kMaxRpcBody = 24000;  // ข้อความตอบกลับที่ส่งขึ้นคลาวด์ได้
 volatile uint32_t g_cmdCount = 0;
 
 // ค่าตั้ง (แก้จาก loop/เว็บเซิร์ฟเวอร์ -> ป้องกันด้วย g_credLock + g_configGen)
@@ -172,6 +175,102 @@ int commit(const Creds &c, const String &token, const CloudSnapshot &s, const Cl
   return 2;
 }
 
+// ---- ท่อส่งคำขอ HTTP ผ่าน Firestore: แอปเดิมคุยกับกล่องจากที่ไหนก็ได้ ----
+// แอปเขียน devices/{id}.rpc {id,m,p,b,at}; กล่องเรียก API ของตัวเองทางลูปแบ็ก (127.0.0.1)
+// แล้วเขียนคำตอบที่ devices/{id}.res {id,s,b} เส้นทางที่เปลี่ยนค่าเครือข่าย/คลาวด์/เฟิร์มแวร์ถูกห้าม
+bool rpcPathAllowed(const char *p) {
+  if (!p || strncmp(p, "/api/", 5) != 0 || strlen(p) > 160) return false;
+  if (strstr(p, "..") != nullptr) return false;
+  static const char *blocked[] = {"/api/v3/ota", "/api/v3/cloud", "/api/wifi"};
+  for (const char *b : blocked)
+    if (strncmp(p, b, strlen(b)) == 0) return false;
+  return true;
+}
+
+// คืนรหัส HTTP (ติดลบ = ต่อลูปแบ็กไม่ได้) ใส่เนื้อหาใน out
+int runLoopback(bool post, const String &path, const String &body, String &out) {
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.setReuse(false);
+  if (!http.begin(client, "127.0.0.1", 80, path)) return -1;
+  int code;
+  if (post) {
+    http.addHeader("Content-Type", "application/json");
+    code = http.POST(body);
+  } else {
+    code = http.GET();
+  }
+  if (code > 0) {
+    if (http.getSize() > (int)kMaxRpcBody) {
+      code = 507;
+      out = "{\"error\":\"response_too_large\"}";
+    } else {
+      out = http.getString();
+    }
+  }
+  http.end();
+  return code;
+}
+
+// เขียน res กลับ คืน true ถ้าสำเร็จ
+bool commitRpcResult(const Creds &c, const String &token, const char *id, int status,
+                     const String &body) {
+  JsonDocument d;
+  JsonObject w = d["writes"][0].to<JsonObject>();
+  JsonObject u = w["update"].to<JsonObject>();
+  u["name"] = String("projects/") + c.proj + "/databases/(default)/documents/devices/" + g_deviceId;
+  JsonObject rf = u["fields"]["res"]["mapValue"]["fields"].to<JsonObject>();
+  rf["id"]["stringValue"] = id;
+  rf["s"]["integerValue"] = String(status);
+  rf["b"]["stringValue"] = body;
+  w["updateMask"]["fieldPaths"][0] = "res";
+  w["updateTransforms"][0]["fieldPath"] = "lastSeen";
+  w["updateTransforms"][0]["setToServerValue"] = "REQUEST_TIME";
+  w["currentDocument"]["exists"] = true;
+  String payload;
+  serializeJson(d, payload);
+  d.clear();
+
+  NetworkClientSecure client;
+  HTTPClient http;
+  const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
+                     "/databases/(default)/documents:commit";
+  if (!beginHttps(http, client, url)) return false;
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Authorization", String("Bearer ") + token);
+  const int code = http.POST((uint8_t *)payload.c_str(), payload.length());
+  http.end();
+  return code == 200;
+}
+
+void handleRpc(const Creds &c, const String &token, JsonObjectConst rf, int64_t nowEpoch) {
+  const char *id = rf["id"]["stringValue"] | "";
+  if (!cloudpayload::safeToken(id, 24) || strcmp(id, g_lastRpcId) == 0) return;
+  snprintf(g_lastRpcId, sizeof(g_lastRpcId), "%s", id);
+  int64_t at = 0;
+  if (!cloudpayload::parseIsoUtc(rf["at"]["timestampValue"] | "", at) ||
+      !cloudpayload::commandFresh(at, nowEpoch)) {
+    commitRpcResult(c, token, id, 408, "{\"error\":\"expired\"}");
+    return;
+  }
+  const char *m = rf["m"]["stringValue"] | "";
+  const char *path = rf["p"]["stringValue"] | "";
+  const bool post = m[0] == 'P';
+  if ((m[0] != 'G' && m[0] != 'P') || !rpcPathAllowed(path)) {
+    commitRpcResult(c, token, id, 403, "{\"error\":\"path_not_allowed\"}");
+    return;
+  }
+  String out;
+  const int code = runLoopback(post, String(path), String(rf["b"]["stringValue"] | ""), out);
+  g_rpcCount = g_rpcCount + 1;
+  if (code <= 0) {
+    commitRpcResult(c, token, id, 502, "{\"error\":\"loopback_failed\"}");
+  } else {
+    commitRpcResult(c, token, id, code, out);
+  }
+}
+
 void queueAck(const char *id, bool ok, const char *reason) {
   portENTER_CRITICAL(&g_mux);
   g_ack.pending = true;
@@ -183,13 +282,14 @@ void queueAck(const char *id, bool ok, const char *reason) {
 
 // อ่านคำสั่งจากแอป (devices/{id}.cmd) และสัญญาณ live
 // 0 = สำเร็จ, 1 = ต้องล็อกอินใหม่, 2 = ล้มเหลวอื่น
-int pollCommand(const Creds &c, const String &token, bool &liveFresh) {
+int pollCommand(const Creds &c, const String &token, bool &liveFresh, bool &hadRpc) {
   liveFresh = false;
+  hadRpc = false;
   NetworkClientSecure client;
   HTTPClient http;
   const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
                      "/databases/(default)/documents/devices/" + g_deviceId +
-                     "?mask.fieldPaths=cmd&mask.fieldPaths=live";
+                     "?mask.fieldPaths=cmd&mask.fieldPaths=live&mask.fieldPaths=rpc";
   if (!beginHttps(http, client, url)) {
     setError("poll_begin_failed");
     return 2;
@@ -219,6 +319,7 @@ int pollCommand(const Creds &c, const String &token, bool &liveFresh) {
   JsonDocument filter;
   filter["fields"]["cmd"]["mapValue"]["fields"] = true;
   filter["fields"]["live"]["timestampValue"] = true;
+  filter["fields"]["rpc"]["mapValue"]["fields"] = true;
   JsonDocument doc;
   if (deserializeJson(doc, resp, DeserializationOption::Filter(filter))) return 0;
 
@@ -226,6 +327,15 @@ int pollCommand(const Creds &c, const String &token, bool &liveFresh) {
   if (cloudpayload::parseIsoUtc(doc["fields"]["live"]["timestampValue"] | "", liveAt)) {
     const int64_t age = nowEpoch - liveAt;
     liveFresh = age >= -30 && age <= CLOUD_LIVE_WINDOW_SEC;
+  }
+
+  JsonObjectConst rf = doc["fields"]["rpc"]["mapValue"]["fields"];
+  if (!rf.isNull()) {
+    const char *rid = rf["id"]["stringValue"] | "";
+    if (cloudpayload::safeToken(rid, 24) && strcmp(rid, g_lastRpcId) != 0) {
+      hadRpc = true;
+      handleRpc(c, token, rf, nowEpoch);
+    }
   }
 
   JsonObjectConst cf = doc["fields"]["cmd"]["mapValue"]["fields"];
@@ -274,7 +384,7 @@ void worker(void *) {
   uint32_t configAtMs = 0;
 
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    vTaskDelay(pdMS_TO_TICKS(300));
     const Creds c = readCreds();
     if (!c.ok) {
       g_state = CState::Off;
@@ -292,6 +402,7 @@ void worker(void *) {
       configAtMs = millis();
       g_error[0] = '\0';
       g_lastCmdId[0] = '\0';
+      g_lastRpcId[0] = '\0';
     }
     const uint32_t now = millis();
     if (WiFi.status() != WL_CONNECTED) {
@@ -335,13 +446,15 @@ void worker(void *) {
 
     if (needPoll) {
       bool live = false;
-      const int pr = pollCommand(c, token, live);
+      bool hadRpc = false;
+      const int pr = pollCommand(c, token, live, hadRpc);
       if (pr == 1) {
         token = "";
         continue;
       }
-      nextPollMs = millis() + (pr == 0 && live ? CLOUD_POLL_LIVE_MS
-                                               : CLOUD_POLL_IDLE_MS);
+      nextPollMs = millis() + (hadRpc ? 300UL
+                               : pr == 0 && live ? CLOUD_POLL_LIVE_MS
+                                                 : CLOUD_POLL_IDLE_MS);
       if (pr == 0 && g_state == CState::Error && strncmp(g_error, "poll_", 5) == 0) {
         g_error[0] = '\0';
         g_state = CState::Online;
@@ -466,6 +579,7 @@ void CloudReporter::writeJson(JsonObject out) {
   out["okCount"] = (uint32_t)g_okCount;
   out["failCount"] = (uint32_t)g_failCount;
   out["commandCount"] = (uint32_t)g_cmdCount;
+  out["rpcCount"] = (uint32_t)g_rpcCount;
   if (g_lastOkMs != 0) out["lastOkAgeSec"] = (uint32_t)((millis() - g_lastOkMs) / 1000UL);
   if (g_error[0] != '\0') out["error"] = g_error;
 }

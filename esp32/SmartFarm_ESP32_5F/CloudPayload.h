@@ -38,8 +38,8 @@ static constexpr uint32_t CLOUD_CMD_MIN_SECONDS = 30;
 static constexpr uint32_t CLOUD_CMD_MAX_SECONDS = 3600;       // สั่งเปิดจากไกลได้นานสุด 1 ชั่วโมง
 static constexpr int64_t CLOUD_CMD_MAX_AGE_SEC = 90;          // คำสั่งเก่ากว่านี้ไม่ทำ (กล่องเพิ่งกลับมาออนไลน์)
 static constexpr int64_t CLOUD_LIVE_WINDOW_SEC = 120;         // แอปเปิดอยู่ -> กล่องถี่ขึ้น
-static constexpr uint32_t CLOUD_POLL_LIVE_MS = 3000;
-static constexpr uint32_t CLOUD_POLL_IDLE_MS = 20000;
+static constexpr uint32_t CLOUD_POLL_LIVE_MS = 2000;
+static constexpr uint32_t CLOUD_POLL_IDLE_MS = 10000;
 
 // ระยะเวลา (ms)
 static constexpr uint32_t CLOUD_HEARTBEAT_MS = 60000;      // ส่งอย่างน้อยทุก 1 นาที

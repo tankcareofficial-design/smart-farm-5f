@@ -50,7 +50,7 @@ service cloud.firestore {
           && resource.data.ownerUid == request.auth.uid
           && request.resource.data.ownerUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['cmd', 'live'])
+               .hasOnly(['cmd', 'live', 'rpc'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cmd'])
               || (request.resource.data.cmd.keys().hasOnly(['id', 'ch', 'on', 'secs', 'at'])
                   && request.resource.data.cmd.id is string
@@ -66,13 +66,27 @@ service cloud.firestore {
                   && request.resource.data.cmd.secs <= 3600
                   && request.resource.data.cmd.at == request.time))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['live'])
-              || request.resource.data.live == request.time);
+              || request.resource.data.live == request.time)
+          // rpc = คำขอ API ของแอปเดิมที่ส่งผ่านเน็ต (กล่องตอบที่ res)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['rpc'])
+              || (request.resource.data.rpc.keys().hasOnly(['id', 'm', 'p', 'b', 'at'])
+                  && request.resource.data.rpc.id is string
+                  && request.resource.data.rpc.id.size() >= 6
+                  && request.resource.data.rpc.id.size() <= 24
+                  && request.resource.data.rpc.id.matches('[A-Za-z0-9_-]+')
+                  && request.resource.data.rpc.m in ['G', 'P']
+                  && request.resource.data.rpc.p is string
+                  && request.resource.data.rpc.p.size() <= 160
+                  && request.resource.data.rpc.p.matches('/api/[A-Za-z0-9_/.?=&%-]*')
+                  && request.resource.data.rpc.b is string
+                  && request.resource.data.rpc.b.size() <= 8000
+                  && request.resource.data.rpc.at == request.time));
 
       // กล่องรายงานสถานะ (เฉพาะฟิลด์เหล่านี้ และ lastSeen ต้องเป็นเวลาเซิร์ฟเวอร์)
       allow update: if request.auth != null
           && resource.data.deviceUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen', 'ack'])
+               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen', 'ack', 'res'])
           && request.resource.data.relays is int
           && request.resource.data.relays >= 0 && request.resource.data.relays <= 255
           && request.resource.data.emergency is bool
@@ -92,7 +106,14 @@ service cloud.firestore {
                   && request.resource.data.ack.id.size() <= 24
                   && request.resource.data.ack.ok is bool
                   && request.resource.data.ack.reason is string
-                  && request.resource.data.ack.reason.size() <= 23));
+                  && request.resource.data.ack.reason.size() <= 23))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['res'])
+              || (request.resource.data.res.keys().hasOnly(['id', 's', 'b'])
+                  && request.resource.data.res.id is string
+                  && request.resource.data.res.id.size() <= 24
+                  && request.resource.data.res.s is int
+                  && request.resource.data.res.b is string
+                  && request.resource.data.res.b.size() <= 30000));
 
       allow delete: if request.auth != null
           && resource.data.ownerUid == request.auth.uid;

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
 import '../controllers/smart_farm_controller.dart';
+import '../services/cloud_tunnel.dart';
+import '../services/esp32_http_service.dart';
 import '../stores/device_store.dart';
 import '../stores/settings_store.dart';
 import '../stores/sensor_store.dart';
@@ -13,9 +15,12 @@ import 'sensor_screen.dart';
 import 'settings_screen.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key, required this.settingsStore});
+  const MainScreen({super.key, required this.settingsStore, this.cloudRoute});
 
   final SettingsStore settingsStore;
+
+  /// ไม่ null = อยู่ไกลกล่อง ใช้แอปเดิมผ่านอินเทอร์เน็ต (Firebase)
+  final CloudRoute? cloudRoute;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -31,13 +36,27 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     final settings = widget.settingsStore.settings;
-    farmController = SmartFarmController(
-      languageCode: settings.languageCode,
-      initialBaseUrl: settings.controllerBaseUrl,
-    );
+    final route = widget.cloudRoute;
+    farmController = route == null
+        ? SmartFarmController(
+            languageCode: settings.languageCode,
+            initialBaseUrl: settings.controllerBaseUrl,
+          )
+        : SmartFarmController(
+            languageCode: settings.languageCode,
+            initialBaseUrl: 'http://box.cloud',
+            // ผ่านเน็ตช้ากว่า Wi-Fi ในบ้าน: ถามสถานะห่างขึ้น รอนานขึ้น
+            pollInterval: const Duration(seconds: 8),
+            httpService: Esp32HttpService(
+              baseUrl: 'http://box.cloud',
+              timeout: const Duration(seconds: 30),
+              client: CloudTunnelClient(route.transport, markLive: route.markLive),
+            ),
+          );
     deviceStore = DeviceStore(controller: farmController);
     sensorStore.start();
-    if (settings.controllerConfigured && settings.controllerAutoReconnect) {
+    if (route != null ||
+        (settings.controllerConfigured && settings.controllerAutoReconnect)) {
       unawaited(farmController.connect());
     }
   }
