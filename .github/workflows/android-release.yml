@@ -70,9 +70,13 @@ jobs:
       - name: Signing fingerprints (for Firebase > Project settings > SHA)
         run: |
           # แสดงเฉพาะลายนิ้วมือสาธารณะของใบรับรอง (ไม่ใช่รหัสลับ)
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk > cert.txt || true
-          SHA1=$(grep -m1 'SHA1:' cert.txt | sed 's/.*SHA1: *//')
-          SHA256=$(grep -m1 'SHA256:' cert.txt | sed 's/.*SHA256: *//')
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > cert.txt || true
+          colon() { echo "$1" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//'; }
+          SHA1=$(colon "$(grep -m1 'SHA-1 digest:' cert.txt | awk '{print $NF}')")
+          SHA256=$(colon "$(grep -m1 'SHA-256 digest:' cert.txt | awk '{print $NF}')")
+          echo "SHA-1   = $SHA1"
+          echo "SHA-256 = $SHA256"
           echo "::notice title=SHA-1::$SHA1"
           echo "::notice title=SHA-256::$SHA256"
           {
