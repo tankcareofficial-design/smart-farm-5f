@@ -54,21 +54,20 @@ class _Cached {
 class CloudTunnelClient extends http.BaseClient {
   CloudTunnelClient(
     this.transport, {
-    Future<void> Function()? markLive,
+    this.markLive,
     this.cacheTtl = const Duration(seconds: 4),
     this.timeout = const Duration(seconds: 28),
     this.liveEvery = const Duration(seconds: 45),
     DateTime Function()? clock,
-  }) : _markLive = markLive,
-       _clock = clock ?? DateTime.now {
+  }) : _clock = clock ?? DateTime.now {
     _live();
-    if (_markLive != null) {
+    if (markLive != null) {
       _timer = Timer.periodic(liveEvery, (_) => _live());
     }
   }
 
   final TunnelTransport transport;
-  final Future<void> Function()? _markLive;
+  final Future<void> Function()? markLive;
   final Duration cacheTtl;
   final Duration timeout;
   final Duration liveEvery;
@@ -82,7 +81,7 @@ class CloudTunnelClient extends http.BaseClient {
   bool _closed = false;
 
   void _live() {
-    final f = _markLive;
+    final f = markLive;
     if (f == null || _closed) return;
     unawaited(f().catchError((Object _) {}));
   }
