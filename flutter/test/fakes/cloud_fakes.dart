@@ -6,12 +6,46 @@ import 'package:smart_farm/services/cloud_farm_service.dart';
 import 'package:smart_farm/stores/add_controller_flow.dart';
 
 class FakeAuth extends AuthService {
-  FakeAuth({bool signedIn = false, this.isAvailable = true})
+  FakeAuth({
+    bool signedIn = false,
+    this.isAvailable = true,
+    this.google = false,
+    this.phone = false,
+  })
     : _u = signedIn
           ? const AuthUser(uid: 'u1', email: 'a@b.com', name: 'สมชาย')
           : null;
   final bool isAvailable;
+  final bool google;
+  final bool phone;
   AuthUser? _u;
+  String? codeSentTo;
+
+  @override
+  bool get supportsGoogle => google;
+  @override
+  bool get supportsPhone => phone;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    _u = const AuthUser(uid: 'g1', email: 'g@gmail.com', name: 'ป้าสมศรี');
+    notifyListeners();
+  }
+
+  @override
+  Future<String> sendPhoneCode(String phoneE164) async {
+    codeSentTo = phoneE164;
+    return 'verif-1';
+  }
+
+  @override
+  Future<void> confirmPhoneCode(String verificationId, String code) async {
+    if (verificationId != 'verif-1' || code != '123456') {
+      throw const AuthFailure('invalid-verification-code');
+    }
+    _u = AuthUser(uid: 'p1', email: '', name: '0812345678', phone: codeSentTo ?? '');
+    notifyListeners();
+  }
 
   @override
   bool get available => isAvailable;

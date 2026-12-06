@@ -49,6 +49,34 @@ String authMessage(BuildContext context, String code, [String detail = '']) {
       );
     case 'unavailable':
       return t('ระบบบัญชียังไม่เปิดให้ใช้', 'Accounts are not available yet');
+    case 'google-canceled':
+      return t(
+        'ยังไม่ได้เข้าสู่ระบบด้วย Google กรุณาลองอีกครั้ง หรือเข้าสู่ระบบด้วยอีเมล',
+        'Google sign-in did not finish. Please try again or use email.',
+      );
+    case 'google-failed':
+      return t(
+        'เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาเข้าสู่ระบบด้วยอีเมลแทน',
+        'Google sign-in failed. Please use email instead.',
+      );
+    case 'account-exists-with-different-credential':
+      return t(
+        'อีเมลนี้เคยสมัครด้วยรหัสผ่านไว้แล้ว กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน',
+        'This email already has a password account. Please sign in with email.',
+      );
+    case 'invalid-phone-number':
+      return t('เบอร์โทรศัพท์ไม่ถูกต้อง', 'That phone number looks wrong');
+    case 'invalid-verification-code':
+      return t('รหัสยืนยันไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'Wrong code. Please check it.');
+    case 'session-expired':
+    case 'code-expired':
+      return t('รหัสหมดอายุ กรุณาขอรหัสใหม่', 'The code expired. Please ask for a new one.');
+    case 'billing-not-enabled':
+    case 'quota-exceeded':
+      return t(
+        'ขณะนี้ยังส่ง SMS ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมลหรือ Google',
+        'SMS cannot be sent right now. Please use email or Google.',
+      );
     case 'timeout':
     case 'network':
     case 'network-request-failed':
@@ -289,7 +317,7 @@ class _AccountScreenState extends State<AccountScreen> {
           child: Text((u.name.isEmpty ? '?' : u.name[0]).toUpperCase()),
         ),
         title: Text(u.name, key: const Key('acct_name')),
-        subtitle: Text(u.email),
+        subtitle: Text(u.label),
       ),
     ),
     const SizedBox(height: 12),

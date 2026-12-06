@@ -71,6 +71,76 @@ void main() {
     });
   });
 
+  group('Google and phone sign-in', () {
+    testWidgets('buttons hidden when the build does not support them', (t) async {
+      await t.pumpWidget(
+        _app(FakeAuth(), AuthGate(settingsStore: SettingsStore(), home: const Text('HOME'))),
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('welcome_google')), findsNothing);
+      expect(find.byKey(const Key('welcome_phone')), findsNothing);
+    });
+
+    testWidgets('Google opens home', (t) async {
+      await t.pumpWidget(
+        _app(
+          FakeAuth(google: true, phone: true),
+          AuthGate(settingsStore: SettingsStore(), home: const Text('HOME')),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const Key('welcome_google')));
+      await t.tap(find.byKey(const Key('welcome_google')));
+      await t.pumpAndSettle();
+      expect(find.text('HOME'), findsOneWidget);
+    });
+
+    testWidgets('phone: number -> code -> home; wrong code explained', (t) async {
+      final auth = FakeAuth(phone: true);
+      await t.pumpWidget(
+        _app(auth, AuthGate(settingsStore: SettingsStore(), home: const Text('HOME'))),
+      );
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const Key('welcome_phone')));
+      await t.tap(find.byKey(const Key('welcome_phone')));
+      await t.pumpAndSettle();
+
+      await t.enterText(find.byKey(const Key('phone_number')), '12345');
+      await t.tap(find.byKey(const Key('phone_submit')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('phone_error')), findsOneWidget);
+      expect(auth.codeSentTo, isNull);
+
+      await t.enterText(find.byKey(const Key('phone_number')), '081-234-5678');
+      await t.tap(find.byKey(const Key('phone_submit')));
+      await t.pumpAndSettle();
+      expect(auth.codeSentTo, '+66812345678');
+      expect(find.byKey(const Key('phone_code')), findsOneWidget);
+
+      await t.enterText(find.byKey(const Key('phone_code')), '000000');
+      await t.tap(find.byKey(const Key('phone_submit')));
+      await t.pumpAndSettle();
+      expect(find.textContaining('รหัสยืนยันไม่ถูกต้อง'), findsOneWidget);
+
+      await t.enterText(find.byKey(const Key('phone_code')), '123456');
+      await t.tap(find.byKey(const Key('phone_submit')));
+      await t.pumpAndSettle();
+      expect(find.text('HOME'), findsOneWidget);
+      expect(auth.user?.label, '+66812345678');
+    });
+  });
+
+  test('normalizeThaiPhone', () {
+    expect(normalizeThaiPhone('081-234-5678'), '+66812345678');
+    expect(normalizeThaiPhone('0812345678'), '+66812345678');
+    expect(normalizeThaiPhone('+66 81 234 5678'), '+66812345678');
+    expect(normalizeThaiPhone('66812345678'), '+66812345678');
+    expect(normalizeThaiPhone('02 123 4567'), '+6621234567');
+    expect(normalizeThaiPhone('12345'), '');
+    expect(normalizeThaiPhone('+1 650 555 1234'), '');
+    expect(normalizeThaiPhone('0012345678'), '');
+  });
+
   group('HomeScreen', () {
     late FakeCloud cloud;
     CloudDevice? opened;

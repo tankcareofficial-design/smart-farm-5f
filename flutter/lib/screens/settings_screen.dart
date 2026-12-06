@@ -126,7 +126,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'Account and backup',
                       ),
                       subtitle: signedIn
-                          ? auth.user!.email
+                          ? auth.user!.label
                           : auth.available
                           ? context.l10n.text(
                               'ยังไม่ได้เข้าสู่ระบบ',

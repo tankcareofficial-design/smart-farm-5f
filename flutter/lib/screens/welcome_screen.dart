@@ -6,6 +6,7 @@ import '../services/auth_scope.dart';
 import '../services/auth_service.dart';
 import '../widgets/friendly.dart';
 import 'account_screen.dart' show authMessage;
+import 'phone_sign_in_screen.dart';
 
 /// หน้าแรกก่อนใช้งาน: เข้าสู่ระบบ / สมัครใช้งาน (บังคับ เหมือนแอปกล้อง)
 class WelcomeScreen extends StatefulWidget {
@@ -210,6 +211,43 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
               ),
             ],
+            if (auth.supportsGoogle || auth.supportsPhone) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(_t('หรือ', 'or'), style: const TextStyle(fontSize: 17)),
+                  ),
+                  const Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (auth.supportsGoogle) ...[
+              BigButton(
+                key: const Key('welcome_google'),
+                outlined: true,
+                busy: _busy,
+                label: _t('เข้าสู่ระบบด้วย Google', 'Continue with Google'),
+                icon: Icons.account_circle_rounded,
+                onPressed: () => _run(auth.signInWithGoogle),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (auth.supportsPhone)
+              BigButton(
+                key: const Key('welcome_phone'),
+                outlined: true,
+                label: _t('เข้าสู่ระบบด้วยเบอร์โทร', 'Continue with phone number'),
+                icon: Icons.phone_iphone_rounded,
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const PhoneSignInScreen()),
+                      ),
+              ),
             const SizedBox(height: 16),
             Text(
               _t(
