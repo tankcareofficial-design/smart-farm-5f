@@ -65,11 +65,12 @@ void main() {
     expect(find.text('ออนไลน์'), findsOneWidget);
 
     await t.tap(find.byKey(const Key('remote_ch_2')));
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1)); // รอแผ่นล่างเลื่อนขึ้นจนเสร็จ
     expect(find.text('เปิดช่อง 3 นานเท่าไร?'), findsOneWidget);
     await t.tap(find.byKey(const Key('remote_minutes_10')));
-    await t.pump(const Duration(milliseconds: 300));
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1));
 
     expect(cloud.sent.single['ch'], 2);
     expect(cloud.sent.single['on'], true);
