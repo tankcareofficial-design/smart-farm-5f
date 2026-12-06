@@ -1,9 +1,10 @@
+/// ต้องตรงกับ `version:` ใน pubspec.yaml (เทสต์ app_info_test.dart ตรวจให้ทุกครั้งที่ CI รัน)
 class AppInfo {
   const AppInfo._();
 
   static const String name = 'Smartfarm+';
-  static const String version = '0.8.41';
-  static const int buildNumber = 61;
-  static const String edition = '5F R8.7 UI Hardening Hotfix';
-  static const String fullVersion = 'Version $version • $edition';
+  static const String version = '0.9.1';
+  static const int buildNumber = 140;
+  static const String edition = 'R8.18 Cloud';
+  static const String fullVersion = 'Version $version ($buildNumber) • $edition';
 }

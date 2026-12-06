@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../controllers/smart_farm_controller.dart';
 import '../core/app_info.dart';
 import '../core/localization/app_localizations.dart';
+import '../services/hybrid_box_client.dart';
 
 class Esp32ControllerPage extends StatefulWidget {
   const Esp32ControllerPage({
@@ -35,7 +36,8 @@ class _Esp32ControllerPageState extends State<Esp32ControllerPage> {
   void initState() {
     super.initState();
     _autoConnectOnOpen = widget.autoConnectOnOpen;
-    if (_autoConnectOnOpen) {
+    // เปิดจากฟาร์มของฉัน: MainScreen เชื่อมต่อไว้แล้ว และเลือกเส้นทางเอง
+    if (_autoConnectOnOpen && !controller.managedLink) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted || controller.connected || controller.requestInProgress) {
           return;
@@ -53,6 +55,7 @@ class _Esp32ControllerPageState extends State<Esp32ControllerPage> {
       animation: controller,
       builder: (context, _) {
         final bool connected = controller.connected;
+        final bool managed = controller.managedLink;
         return Scaffold(
           appBar: AppBar(
             title: Column(
@@ -74,7 +77,40 @@ class _Esp32ControllerPageState extends State<Esp32ControllerPage> {
               children: <Widget>[
                 _ConnectionHero(controller: controller),
                 const SizedBox(height: 12),
-                if (!connected)
+                if (managed) ...<Widget>[
+                  if (!connected) ...<Widget>[
+                    FilledButton.icon(
+                      onPressed: controller.requestInProgress
+                          ? null
+                          : controller.connect,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(context.l10n.text('ลองอีกครั้ง', 'Try again')),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (controller.hasDeviceData) ...<Widget>[
+                    _DeviceInfoCard(controller: controller),
+                    const SizedBox(height: 12),
+                  ],
+                  _NetworkSetupEntry(
+                    managed: true,
+                    onTap: widget.onConfigureController,
+                  ),
+                  const SizedBox(height: 12),
+                  _AdvancedEntry(
+                    managed: true,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => _ControllerAdvancedPage(
+                          controller: controller,
+                          initialAutoReconnect: true,
+                          onBaseUrlChanged: widget.onBaseUrlChanged,
+                          onAutoReconnectChanged: widget.onAutoReconnectChanged,
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else if (!connected)
                   _StandaloneSetupCard(
                     busy: controller.requestInProgress,
                     autoConnect: _autoConnectOnOpen,
@@ -92,9 +128,13 @@ class _Esp32ControllerPageState extends State<Esp32ControllerPage> {
                 else ...<Widget>[
                   _DeviceInfoCard(controller: controller),
                   const SizedBox(height: 12),
-                  _NetworkSetupEntry(onTap: widget.onConfigureController),
+                  _NetworkSetupEntry(
+                    managed: false,
+                    onTap: widget.onConfigureController,
+                  ),
                   const SizedBox(height: 12),
                   _AdvancedEntry(
+                    managed: false,
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
                         builder: (_) => _ControllerAdvancedPage(
@@ -139,7 +179,23 @@ class _ConnectionHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool connected = controller.connected;
+    final BoxRoute? route = controller.boxRoute?.value;
+    final bool cloud = route == BoxRoute.cloud;
     final Color color = connected ? Colors.green : Colors.orange;
+    final String title;
+    if (route == null) {
+      title = connected
+          ? context.l10n.text('เชื่อมต่อแล้ว', 'Connected')
+          : context.l10n.text('ยังไม่ได้เชื่อมต่อ', 'Not connected');
+    } else if (!connected) {
+      title = route == BoxRoute.connecting || controller.requestInProgress
+          ? context.l10n.text('กำลังเชื่อมต่อ…', 'Connecting…')
+          : context.l10n.text('ติดต่อกล่องไม่ได้', 'Box unreachable');
+    } else {
+      title = cloud
+          ? context.l10n.text('ผ่านอินเทอร์เน็ต', 'Via internet')
+          : context.l10n.text('ในบ้าน (Wi-Fi เดียวกัน)', 'At home (same Wi-Fi)');
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -153,7 +209,11 @@ class _ConnectionHero extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(
-                connected ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+                !connected
+                    ? Icons.wifi_off_rounded
+                    : cloud
+                    ? Icons.cloud_done_rounded
+                    : Icons.wifi_rounded,
                 color: color,
                 size: 30,
               ),
@@ -164,12 +224,7 @@ class _ConnectionHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    connected
-                        ? context.l10n.text('เชื่อมต่อแล้ว', 'Connected')
-                        : context.l10n.text(
-                            'ยังไม่ได้เชื่อมต่อ',
-                            'Not connected',
-                          ),
+                    title,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w900,
                     ),
@@ -304,13 +359,16 @@ class _DeviceInfoCard extends StatelessWidget {
               value: controller.firmwareVersion ?? '—',
             ),
             _InfoRow(
-              label: context.l10n.text('เครือข่าย', 'Network'),
+              label: controller.managedLink
+                  ? context.l10n.text('Wi-Fi ของกล่อง', 'Box Wi-Fi')
+                  : context.l10n.text('เครือข่าย', 'Network'),
               value:
                   controller.accessPointSsid ??
                   controller.connectionMode ??
                   '—',
             ),
-            _InfoRow(label: 'IP', value: controller.accessPointIp ?? '—'),
+            if (!controller.managedLink)
+              _InfoRow(label: 'IP', value: controller.accessPointIp ?? '—'),
             _InfoRow(
               label: context.l10n.text('รีเลย์', 'Relays'),
               value: (controller.relayCount ?? controller.relays.length)
@@ -330,7 +388,8 @@ class _DeviceInfoCard extends StatelessWidget {
 }
 
 class _NetworkSetupEntry extends StatelessWidget {
-  const _NetworkSetupEntry({required this.onTap});
+  const _NetworkSetupEntry({required this.managed, required this.onTap});
+  final bool managed;
   final Future<void> Function()? onTap;
 
   @override
@@ -339,16 +398,23 @@ class _NetworkSetupEntry extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.router_rounded),
         title: Text(
-          context.l10n.text(
-            'ตั้งค่ากล่องควบคุม และ Wi-Fi',
-            'Control box and Wi-Fi setup',
-          ),
+          managed
+              ? context.l10n.text('เปลี่ยน Wi-Fi ของกล่อง', 'Change box Wi-Fi')
+              : context.l10n.text(
+                  'ตั้งค่ากล่องควบคุม และ Wi-Fi',
+                  'Control box and Wi-Fi setup',
+                ),
         ),
         subtitle: Text(
-          context.l10n.text(
-            'เปลี่ยน Wi-Fi บ้านหรือฟาร์มได้ตลอด แม้กล่องควบคุมเชื่อมต่ออยู่',
-            'Change the home or farm Wi-Fi at any time, even while connected.',
-          ),
+          managed
+              ? context.l10n.text(
+                  'ใช้เมื่อย้ายกล่องหรือเปลี่ยนเราเตอร์ ต้องอยู่ใกล้กล่อง',
+                  'When moving the box or changing router. Stay near the box.',
+                )
+              : context.l10n.text(
+                  'เปลี่ยน Wi-Fi บ้านหรือฟาร์มได้ตลอด แม้กล่องควบคุมเชื่อมต่ออยู่',
+                  'Change the home or farm Wi-Fi at any time, even while connected.',
+                ),
         ),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: onTap == null ? null : () => onTap!(),
@@ -358,7 +424,8 @@ class _NetworkSetupEntry extends StatelessWidget {
 }
 
 class _AdvancedEntry extends StatelessWidget {
-  const _AdvancedEntry({required this.onTap});
+  const _AdvancedEntry({required this.managed, required this.onTap});
+  final bool managed;
   final VoidCallback onTap;
 
   @override
@@ -372,10 +439,15 @@ class _AdvancedEntry extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(
-          context.l10n.text(
-            'URL, API, เครือข่าย, Diagnostics และ Event Log',
-            'URL, API, network, diagnostics and event log',
-          ),
+          managed
+              ? context.l10n.text(
+                  'Diagnostics และ Event Log',
+                  'Diagnostics and event log',
+                )
+              : context.l10n.text(
+                  'URL, API, เครือข่าย, Diagnostics และ Event Log',
+                  'URL, API, network, diagnostics and event log',
+                ),
         ),
         trailing: const Icon(Icons.chevron_right_rounded),
       ),
@@ -428,7 +500,7 @@ class _ControllerAdvancedPageState extends State<_ControllerAdvancedPage> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: <Widget>[
-              Card(
+              if (!widget.controller.managedLink) Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -568,10 +640,15 @@ class _ControllerAdvancedPageState extends State<_ControllerAdvancedPage> {
                     ),
                   ),
                   subtitle: Text(
-                    context.l10n.text(
-                      'เวอร์ชันนี้ควบคุมผ่านเครือข่ายภายใน โดยกล่องควบคุมเป็นผู้ตัดสินใจและทำงานอัตโนมัติได้แม้แอปไม่ได้เชื่อมต่อ ส่วนการควบคุมผ่านอินเทอร์เน็ตจะเพิ่มผ่านเราเตอร์และบริการที่ปลอดภัยในเวอร์ชันอนาคต',
-                      'This version uses local-network control. The control box remains authoritative and continues automation when the app is disconnected. Secure internet access through the farm router and a remote service is planned for a future release.',
-                    ),
+                    widget.controller.managedLink
+                        ? context.l10n.text(
+                            'แอปเลือกเส้นทางเอง: อยู่ใน Wi-Fi เดียวกับกล่องจะคุยตรง (เร็ว) ไม่อย่างนั้นจะผ่านอินเทอร์เน็ต และสลับให้เองระหว่างใช้งาน กล่องยังทำงานอัตโนมัติตามตารางแม้ปิดแอป',
+                            'The app picks the route itself: direct on the same Wi-Fi (fast), otherwise via the internet, switching automatically. The box keeps running its schedule even when the app is closed.',
+                          )
+                        : context.l10n.text(
+                            'โหมดในบ้านเท่านั้น ถ้าต้องการใช้งานนอกบ้าน ให้เข้าสู่ระบบแล้วเพิ่มกล่องใน "ฟาร์มของฉัน" กล่องยังทำงานอัตโนมัติตามตารางแม้ปิดแอป',
+                            'Local-only mode. To use it away from home, sign in and add the box in "My farms". The box keeps running its schedule even when the app is closed.',
+                          ),
                   ),
                   isThreeLine: true,
                 ),

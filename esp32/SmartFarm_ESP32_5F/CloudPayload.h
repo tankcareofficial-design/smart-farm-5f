@@ -38,8 +38,8 @@ static constexpr uint32_t CLOUD_CMD_MIN_SECONDS = 30;
 static constexpr uint32_t CLOUD_CMD_MAX_SECONDS = 3600;       // สั่งเปิดจากไกลได้นานสุด 1 ชั่วโมง
 static constexpr int64_t CLOUD_CMD_MAX_AGE_SEC = 90;          // คำสั่งเก่ากว่านี้ไม่ทำ (กล่องเพิ่งกลับมาออนไลน์)
 static constexpr int64_t CLOUD_LIVE_WINDOW_SEC = 120;         // แอปเปิดอยู่ -> กล่องถี่ขึ้น
-static constexpr uint32_t CLOUD_POLL_LIVE_MS = 2000;
-static constexpr uint32_t CLOUD_POLL_IDLE_MS = 10000;
+static constexpr uint32_t CLOUD_POLL_LIVE_MS = 1500;   // แอปเปิดอยู่: ใช้การเชื่อมต่อเดิม (keep-alive) จึงถามถี่ได้
+static constexpr uint32_t CLOUD_POLL_IDLE_MS = 8000;    // ไม่มีใครเปิดแอป: ประหยัดโควตาอ่าน
 
 // ระยะเวลา (ms)
 static constexpr uint32_t CLOUD_HEARTBEAT_MS = 60000;      // ส่งอย่างน้อยทุก 1 นาที
@@ -223,6 +223,51 @@ inline size_t buildCommitBody(char *buf, size_t cap, const char *projectId,
     return 0;
   }
   return o.len;
+}
+
+
+// ---- ท่อ rpc: ตรวจ path และแยกคำขอรวม (เทสต์บนเครื่องคอมได้) ----
+static constexpr size_t RPC_PATH_MAX = 160;
+static constexpr size_t RPC_BATCH_MAX = 4;
+
+// อนุญาตเฉพาะ API ของแอป ห้ามเส้นทางที่เปลี่ยน Wi-Fi/คลาวด์/เฟิร์มแวร์ผ่านเน็ต
+inline bool rpcPathAllowed(const char *p, size_t len) {
+  if (!p || len < 5 || len > RPC_PATH_MAX || strncmp(p, "/api/", 5) != 0) return false;
+  for (size_t i = 0; i < len; i++) {
+    const char c = p[i];
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                    c == '/' || c == '_' || c == '-' || c == '.' || c == '?' || c == '=' ||
+                    c == '&' || c == '%';
+    if (!ok) return false;
+    if (c == '.' && i + 1 < len && p[i + 1] == '.') return false;
+  }
+  static const char *blocked[] = {"/api/v3/ota", "/api/v3/cloud", "/api/wifi"};
+  for (const char *b : blocked) {
+    const size_t bl = strlen(b);
+    if (len >= bl && strncmp(p, b, bl) == 0) return false;
+  }
+  return true;
+}
+
+inline bool rpcPathAllowed(const char *p) { return p && rpcPathAllowed(p, strlen(p)); }
+
+// "/api/a,/api/b" -> out[0..n) ; คืนจำนวน path หรือ 0 ถ้ามีอันไหนไม่ผ่าน
+inline size_t splitBatchPaths(const char *p, char out[][RPC_PATH_MAX + 1], size_t max) {
+  if (!p || !*p) return 0;
+  size_t n = 0;
+  const char *start = p;
+  for (const char *q = p;; q++) {
+    if (*q == ',' || *q == '\0') {
+      const size_t len = (size_t)(q - start);
+      if (n >= max || !rpcPathAllowed(start, len)) return 0;
+      memcpy(out[n], start, len);
+      out[n][len] = '\0';
+      n++;
+      if (*q == '\0') break;
+      start = q + 1;
+    }
+  }
+  return n;
 }
 
 }  // namespace cloudpayload

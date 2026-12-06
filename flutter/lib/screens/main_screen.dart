@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
 import '../controllers/smart_farm_controller.dart';
+import '../services/box_link.dart';
 import '../services/cloud_tunnel.dart';
 import '../services/esp32_http_service.dart';
+import '../services/hybrid_box_client.dart';
 import '../stores/device_store.dart';
 import '../stores/settings_store.dart';
 import '../stores/sensor_store.dart';
@@ -15,12 +17,13 @@ import 'sensor_screen.dart';
 import 'settings_screen.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key, required this.settingsStore, this.cloudRoute});
+  const MainScreen({super.key, required this.settingsStore, this.link});
 
   final SettingsStore settingsStore;
 
-  /// ไม่ null = อยู่ไกลกล่อง ใช้แอปเดิมผ่านอินเทอร์เน็ต (Firebase)
-  final CloudRoute? cloudRoute;
+  /// เปิดจากฟาร์มของฉัน: แอปเลือกเส้นทางในบ้าน/ผ่านอินเทอร์เน็ตเอง
+  /// null = โหมดในบ้านล้วน (สำรองไว้ใช้เมื่อไม่มีบริการบัญชี)
+  final BoxLink? link;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -36,26 +39,36 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     final settings = widget.settingsStore.settings;
-    final route = widget.cloudRoute;
-    farmController = route == null
-        ? SmartFarmController(
-            languageCode: settings.languageCode,
-            initialBaseUrl: settings.controllerBaseUrl,
-          )
-        : SmartFarmController(
-            languageCode: settings.languageCode,
-            initialBaseUrl: 'http://box.cloud',
-            // ผ่านเน็ตช้ากว่า Wi-Fi ในบ้าน: ถามสถานะห่างขึ้น รอนานขึ้น
-            pollInterval: const Duration(seconds: 8),
-            httpService: Esp32HttpService(
-              baseUrl: 'http://box.cloud',
-              timeout: const Duration(seconds: 30),
-              client: CloudTunnelClient(route.transport, markLive: route.markLive),
-            ),
-          );
+    final link = widget.link;
+    if (link == null) {
+      farmController = SmartFarmController(
+        languageCode: settings.languageCode,
+        initialBaseUrl: settings.controllerBaseUrl,
+      );
+    } else {
+      final transport = link.transport;
+      final client = HybridBoxClient(
+        localBases: link.localBases,
+        expectedDeviceId: link.deviceId,
+        cloud: transport == null
+            ? null
+            : CloudTunnelClient(transport, markLive: link.markLive),
+      );
+      farmController = SmartFarmController(
+        languageCode: settings.languageCode,
+        initialBaseUrl: 'http://box',
+        // เวลารวม: ลองในบ้าน (สูงสุด ~4 วิ) แล้วผ่านอินเทอร์เน็ต (สูงสุด ~25 วิ)
+        httpService: Esp32HttpService(
+          baseUrl: 'http://box',
+          client: client,
+          timeout: const Duration(seconds: 35),
+        ),
+        boxRoute: client.route,
+      );
+    }
     deviceStore = DeviceStore(controller: farmController);
     sensorStore.start();
-    if (route != null ||
+    if (link != null ||
         (settings.controllerConfigured && settings.controllerAutoReconnect)) {
       unawaited(farmController.connect());
     }
@@ -89,7 +102,11 @@ class _MainScreenState extends State<MainScreen> {
       ),
       DevicesScreen(store: deviceStore, sensorStore: sensorStore),
       SensorScreen(store: sensorStore, controller: farmController),
-      SettingsScreen(store: widget.settingsStore, controller: farmController),
+      SettingsScreen(
+        store: widget.settingsStore,
+        controller: farmController,
+        link: widget.link,
+      ),
     ];
 
     return Scaffold(

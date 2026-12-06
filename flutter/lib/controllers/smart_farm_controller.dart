@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../services/esp32_http_service.dart';
+import '../services/hybrid_box_client.dart';
 import '../models/accessory_manifest.dart';
 import '../models/controller_identity.dart';
 import '../models/automation_rule.dart';
@@ -53,8 +54,11 @@ class SmartFarmController extends ChangeNotifier {
     this.pollInterval = const Duration(seconds: 2),
     this.languageCode = 'th',
     String initialBaseUrl = 'http://192.168.4.1',
+    this.boxRoute,
+    this.cloudPollInterval = const Duration(seconds: 10),
   }) : _http = httpService ?? Esp32HttpService() {
     _http.baseUrl = initialBaseUrl;
+    boxRoute?.addListener(_onRouteChanged);
     status = _text(
       'ยังไม่ได้เชื่อมต่อกล่องควบคุม',
       'Control box is not connected',
@@ -67,6 +71,27 @@ class SmartFarmController extends ChangeNotifier {
   final SnapshotCacheService _snapshotCache = SnapshotCacheService();
   final Duration pollInterval;
   final String languageCode;
+
+  /// มีค่า = เปิดจากบัญชี (ฟาร์มของฉัน) แอปเลือกเส้นทางในบ้าน/ผ่านอินเทอร์เน็ตเอง
+  /// ไม่ต้องตั้ง URL หรือกดเชื่อมต่อ/ตัดการเชื่อมต่อเอง
+  final ValueListenable<BoxRoute>? boxRoute;
+
+  /// ผ่านอินเทอร์เน็ตถามห่างกว่าในบ้าน เพื่อประหยัดโควตาคลาวด์
+  final Duration cloudPollInterval;
+
+  bool get managedLink => boxRoute != null;
+  bool get viaCloud => boxRoute?.value == BoxRoute.cloud;
+
+  Duration get _currentPollInterval => viaCloud ? cloudPollInterval : pollInterval;
+
+  void _onRouteChanged() {
+    final r = boxRoute?.value;
+    if (r == BoxRoute.local || r == BoxRoute.cloud) {
+      _addLog(r == BoxRoute.local ? 'ROUTE LOCAL (Wi-Fi)' : 'ROUTE CLOUD (internet)');
+    }
+    if (_pollingEnabled) _startPolling();
+    _notify();
+  }
 
   Timer? _pollTimer;
   bool _requestInProgress = false;
@@ -751,7 +776,11 @@ class SmartFarmController extends ChangeNotifier {
       return;
     }
 
-    _pollTimer = Timer.periodic(pollInterval, (_) => unawaited(refreshState()));
+    // ตั้งรอบถัดไปทีละครั้ง ให้ระยะห่างเปลี่ยนตามเส้นทางที่ใช้อยู่
+    _pollTimer = Timer(_currentPollInterval, () async {
+      await refreshState();
+      if (_pollingEnabled && !_disposed) _startPolling();
+    });
   }
 
   void _applyDevice(Map<String, dynamic> data) {
@@ -944,6 +973,7 @@ class SmartFarmController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    boxRoute?.removeListener(_onRouteChanged);
     _connectionGeneration++;
     _pollingEnabled = false;
     _pollTimer?.cancel();

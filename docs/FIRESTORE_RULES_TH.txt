@@ -45,7 +45,7 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 40
           && request.resource.data.linkedAt == request.time;
 
-      // เจ้าของสั่งรีเลย์ (cmd) และบอกว่ากำลังเปิดแอปอยู่ (live) — เวลาเป็นเวลาเซิร์ฟเวอร์เสมอ
+      // เจ้าของสั่งรีเลย์ (cmd) บอกว่าเปิดแอปอยู่ (live) และส่งคำขอ API (rpc: G=GET, P=POST, B=GET หลาย path) — เวลาเป็นเวลาเซิร์ฟเวอร์เสมอ
       allow update: if request.auth != null
           && resource.data.ownerUid == request.auth.uid
           && request.resource.data.ownerUid == request.auth.uid
@@ -74,10 +74,10 @@ service cloud.firestore {
                   && request.resource.data.rpc.id.size() >= 6
                   && request.resource.data.rpc.id.size() <= 24
                   && request.resource.data.rpc.id.matches('[A-Za-z0-9_-]+')
-                  && request.resource.data.rpc.m in ['G', 'P']
+                  && request.resource.data.rpc.m in ['G', 'P', 'B']
                   && request.resource.data.rpc.p is string
                   && request.resource.data.rpc.p.size() <= 160
-                  && request.resource.data.rpc.p.matches('/api/[A-Za-z0-9_/.?=&%-]*')
+                  && request.resource.data.rpc.p.matches('/api/[A-Za-z0-9_/.?=&%,-]*')
                   && request.resource.data.rpc.b is string
                   && request.resource.data.rpc.b.size() <= 8000
                   && request.resource.data.rpc.at == request.time));

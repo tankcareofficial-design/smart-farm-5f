@@ -1,13 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:smart_farm/services/cloud_tunnel.dart';
 
+/// กล่องจำลองฝั่งคลาวด์: ตอบตาม path, รองรับคำขอรวม (B) ถ้า [batch] = true
 class FakeTransport implements TunnelTransport {
+  FakeTransport({this.batch = true});
+  final bool batch;
   final calls = <String>[];
   var disposed = false;
   Duration delay = Duration.zero;
+
+  String _body(String path) => '{"path":"$path"}';
 
   @override
   Future<TunnelReply> call({
@@ -17,42 +23,78 @@ class FakeTransport implements TunnelTransport {
     required String body,
     required Duration timeout,
   }) async {
-    calls.add('$method $path $body');
+    calls.add('$method $path $body'.trim());
     if (delay > Duration.zero) await Future<void>.delayed(delay);
-    return TunnelReply(200, '{"ok":true,"path":"$path"}');
+    if (method == 'B') {
+      if (!batch) return const TunnelReply(403, '{"error":"path_not_allowed"}');
+      final r = path
+          .split(',')
+          .map((p) => {'s': 200, 'b': _body(p)})
+          .toList();
+      return TunnelReply(200, jsonEncode({'r': r}));
+    }
+    return TunnelReply(200, _body(path));
   }
 
   @override
   void dispose() => disposed = true;
 }
 
+Uri _u(String p) => Uri.parse('http://box.cloud$p');
+
 void main() {
-  test('GET goes through tunnel and is cached briefly', () async {
+  test('poll set (state/clock/snapshot) costs one tunnel request', () async {
     final t = FakeTransport();
-    var now = DateTime(2026, 1, 1);
-    final c = CloudTunnelClient(t, clock: () => now);
-    final r1 = await c.get(Uri.parse('http://box.cloud/api/device'));
-    expect(r1.statusCode, 200);
-    expect(r1.body, contains('/api/device'));
-    await c.get(Uri.parse('http://box.cloud/api/device'));
-    expect(t.calls.length, 1);
-    now = now.add(const Duration(seconds: 5));
-    await c.get(Uri.parse('http://box.cloud/api/device'));
-    expect(t.calls.length, 2);
+    final c = CloudTunnelClient(t);
+    final a = await c.get(_u('/api/state'));
+    final b = await c.get(_u('/api/v3/clock'));
+    final s = await c.get(_u('/api/v3/snapshot'));
+    expect(jsonDecode(a.body)['path'], '/api/state');
+    expect(jsonDecode(b.body)['path'], '/api/v3/clock');
+    expect(jsonDecode(s.body)['path'], '/api/v3/snapshot');
+    expect(t.calls, ['B /api/state,/api/v3/clock,/api/v3/snapshot']);
     c.close();
     expect(t.disposed, isTrue);
   });
 
-  test('POST sends body, clears cache', () async {
+  test('old firmware/rules: batch refused -> single requests from then on', () async {
+    final t = FakeTransport(batch: false);
+    final c = CloudTunnelClient(t);
+    final a = await c.get(_u('/api/state'));
+    expect(a.statusCode, 200);
+    expect(jsonDecode(a.body)['path'], '/api/state');
+    await c.get(_u('/api/v3/clock'));
+    expect(t.calls, [
+      'B /api/state,/api/v3/clock,/api/v3/snapshot',
+      'G /api/state',
+      'G /api/v3/clock',
+    ]);
+    c.close();
+  });
+
+  test('GET outside poll set goes alone and is cached briefly', () async {
+    final t = FakeTransport();
+    var now = DateTime(2026, 1, 1);
+    final c = CloudTunnelClient(t, clock: () => now);
+    await c.get(_u('/api/device'));
+    await c.get(_u('/api/device'));
+    expect(t.calls.length, 1);
+    now = now.add(const Duration(seconds: 6));
+    await c.get(_u('/api/device'));
+    expect(t.calls.length, 2);
+    c.close();
+  });
+
+  test('POST sends body and clears cache', () async {
     final t = FakeTransport();
     final c = CloudTunnelClient(t);
-    await c.get(Uri.parse('http://box.cloud/api/state'));
-    await c.post(Uri.parse('http://box.cloud/api/relay?x=1'), body: '{"a":1}');
-    await c.get(Uri.parse('http://box.cloud/api/state'));
+    await c.get(_u('/api/device'));
+    await c.post(_u('/api/relay?x=1'), body: '{"a":1}');
+    await c.get(_u('/api/device'));
     expect(t.calls, [
-      'G /api/state ',
+      'G /api/device',
       'P /api/relay?x=1 {"a":1}',
-      'G /api/state ',
+      'G /api/device',
     ]);
     c.close();
   });
@@ -61,28 +103,31 @@ void main() {
     final t = FakeTransport()..delay = const Duration(milliseconds: 20);
     final c = CloudTunnelClient(t);
     final rs = await Future.wait([
-      c.get(Uri.parse('http://box.cloud/api/a')),
-      c.get(Uri.parse('http://box.cloud/api/a')),
+      c.get(_u('/api/state')),
+      c.get(_u('/api/v3/snapshot')),
+      c.get(_u('/api/state')),
     ]);
     expect(rs.every((r) => r.statusCode == 200), isTrue);
     expect(t.calls.length, 1);
     c.close();
   });
 
-  test('markLive fires on start', () async {
+  test('markLive only when the tunnel is used, at most once per window', () async {
     final t = FakeTransport();
     var n = 0;
     final c = CloudTunnelClient(t, markLive: () async => n++);
     await Future<void>.delayed(Duration.zero);
+    expect(n, 0); // เปิดหน้าแต่ยังไม่ใช้ท่อ (เช่นอยู่ในบ้าน) = ไม่เขียนคลาวด์
+    await c.get(_u('/api/device'));
+    await c.get(_u('/api/relays'));
     expect(n, 1);
     c.close();
   });
 
   test('timeout propagates', () async {
-    final t = _Hang();
-    final c = CloudTunnelClient(t, timeout: const Duration(milliseconds: 10));
+    final c = CloudTunnelClient(_Hang(), timeout: const Duration(milliseconds: 10));
     expect(
-      () => c.get(Uri.parse('http://box.cloud/api/x')),
+      () => c.get(_u('/api/device')),
       throwsA(isA<TimeoutException>()),
     );
   });
@@ -100,8 +145,7 @@ class _Hang implements TunnelTransport {
     required String path,
     required String body,
     required Duration timeout,
-  }) =>
-      Completer<TunnelReply>().future.timeout(timeout);
+  }) => Completer<TunnelReply>().future.timeout(timeout);
 
   @override
   void dispose() {}

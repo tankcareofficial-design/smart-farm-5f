@@ -108,6 +108,29 @@ int main() {
   snprintf(ack.id, sizeof(ack.id), "a\"b");
   CHECK(buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1, &ack) == 0);
 
+
+  // ---- rpc path guard + batch split ----
+  CHECK(rpcPathAllowed("/api/state"));
+  CHECK(rpcPathAllowed("/api/v3/snapshot"));
+  CHECK(rpcPathAllowed("/api/relay?x=1&y=2"));
+  CHECK(!rpcPathAllowed("/api/v3/ota/install"));
+  CHECK(!rpcPathAllowed("/api/v3/cloud/config"));
+  CHECK(!rpcPathAllowed("/api/wifi/connect"));
+  CHECK(!rpcPathAllowed("/api/../x"));
+  CHECK(!rpcPathAllowed("/etc/passwd"));
+  CHECK(!rpcPathAllowed("/api/a b"));
+  CHECK(!rpcPathAllowed(""));
+  {
+    char out[RPC_BATCH_MAX][RPC_PATH_MAX + 1];
+    CHECK(splitBatchPaths("/api/state,/api/v3/clock,/api/v3/snapshot", out, RPC_BATCH_MAX) == 3);
+    CHECK(strcmp(out[0], "/api/state") == 0);
+    CHECK(strcmp(out[2], "/api/v3/snapshot") == 0);
+    CHECK(splitBatchPaths("/api/state", out, RPC_BATCH_MAX) == 1);
+    CHECK(splitBatchPaths("/api/state,/api/wifi/scan", out, RPC_BATCH_MAX) == 0);
+    CHECK(splitBatchPaths("/api/state,", out, RPC_BATCH_MAX) == 0);
+    CHECK(splitBatchPaths("/api/a,/api/b,/api/c,/api/d,/api/e", out, RPC_BATCH_MAX) == 0);
+    CHECK(splitBatchPaths("", out, RPC_BATCH_MAX) == 0);
+  }
   printf("%s (%d failures)\n", fails ? "FAILED" : "PASS", fails);
   return fails ? 1 : 0;
 }

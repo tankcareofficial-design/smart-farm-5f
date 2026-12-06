@@ -12,16 +12,23 @@ import '../services/auth_scope.dart';
 import 'account_screen.dart';
 import 'update_screen.dart';
 import 'pair_controller_screen.dart';
+import 'add_controller_screen.dart';
+import '../services/box_link.dart';
+import '../services/hybrid_box_client.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.store,
     required this.controller,
+    this.link,
   });
 
   final SettingsStore store;
   final SmartFarmController controller;
+
+  /// เปิดจากฟาร์มของฉัน (ผูกกับบัญชี)
+  final BoxLink? link;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -29,6 +36,19 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   SettingsStore get _store => widget.store;
+  late String _linkName = widget.link?.name ?? '';
+
+  String _routeLabel(BuildContext context) {
+    final c = widget.controller;
+    if (!c.connected) {
+      return c.boxRoute?.value == BoxRoute.connecting || c.requestInProgress
+          ? context.l10n.text('กำลังเชื่อมต่อ…', 'Connecting…')
+          : context.l10n.text('ติดต่อกล่องไม่ได้', 'Box unreachable');
+    }
+    return c.viaCloud
+        ? context.l10n.text('เชื่อมต่อผ่านอินเทอร์เน็ต', 'Connected via internet')
+        : context.l10n.text('เชื่อมต่อในบ้าน (Wi-Fi)', 'Connected at home (Wi-Fi)');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         body: AnimatedBuilder(
-          animation: _store,
+          animation: Listenable.merge([_store, widget.controller]),
           builder: (context, _) {
             final AppSettings settings = _store.settings;
 
@@ -86,20 +106,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'ชื่อกล่องควบคุม',
                     'Controller name',
                   ),
-                  subtitle: settings.controllerName,
-                  onTap: () => _editControllerName(settings.controllerName),
+                  subtitle: widget.link != null ? _linkName : settings.controllerName,
+                  onTap: () => _editControllerName(
+                    widget.link != null ? _linkName : settings.controllerName,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 SettingsTile(
                   icon: Icons.developer_board_rounded,
-                  title: context.l10n.text('Controller', 'Controller'),
-                  subtitle: settings.controllerConfigured
+                  title: context.l10n.text('กล่องควบคุม', 'Control box'),
+                  subtitle: widget.link != null
+                      ? _routeLabel(context)
+                      : settings.controllerConfigured
                       ? '${settings.controllerName} • ${settings.wifiName ?? context.l10n.text('ยังไม่ทราบเครือข่าย', 'Network unknown')}'
                       : context.l10n.text(
                           'กดเพื่อเพิ่มกล่องควบคุม',
                           'Tap to add a controller',
                         ),
-                  iconColor: settings.controllerOnline
+                  iconColor: widget.link != null
+                      ? (widget.controller.connected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.tertiary)
+                      : settings.controllerOnline
                       ? Theme.of(context).colorScheme.primary
                       : settings.controllerConfigured
                       ? Theme.of(context).colorScheme.tertiary
@@ -109,10 +137,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 18),
                 _SettingsSectionTitle(
                   title: context.l10n.text('บริการ', 'Services'),
-                  subtitle: context.l10n.text(
-                    'บัญชีเป็นทางเลือก ควบคุมกล่องได้โดยไม่ต้องล็อกอิน',
-                    'Optional account - the controller works without sign-in',
-                  ),
+                  subtitle: widget.link != null
+                      ? context.l10n.text(
+                          'บัญชีที่ใช้ดูและสั่งงานฟาร์มจากทุกที่',
+                          'The account used to reach your farm from anywhere',
+                        )
+                      : context.l10n.text(
+                          'บัญชีเป็นทางเลือก ควบคุมกล่องได้โดยไม่ต้องล็อกอิน',
+                          'Optional account - the controller works without sign-in',
+                        ),
                 ),
                 const SizedBox(height: 10),
                 Builder(
@@ -242,6 +275,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _openController(AppSettings settings) async {
+    if (widget.link != null) {
+      // เส้นทางจัดการเองทั้งหมด ไม่มี URL ให้ตั้ง/บันทึก
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => Esp32ControllerPage(
+            controller: widget.controller,
+            autoConnectOnOpen: false,
+            onBaseUrlChanged: (_) {},
+            onConnectionChanged: (_) {},
+            onAutoReconnectChanged: (_) {},
+            onConfigureController: _changeBoxWifi,
+          ),
+        ),
+      );
+      return;
+    }
     widget.controller.setBaseUrl(settings.controllerBaseUrl);
 
     await Navigator.of(context).push<void>(
@@ -265,6 +314,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       controllerName: 'กล่องควบคุมฟาร์ม',
       wifiName: widget.controller.accessPointSsid ?? 'เครือข่ายกล่องควบคุม',
     );
+  }
+
+  /// เปลี่ยน Wi-Fi ของกล่องที่ผูกบัญชีแล้ว: ใช้ขั้นตอนเพิ่มกล่องแบบใหม่ (เชื่อม Wi-Fi กล่องให้เอง)
+  Future<void> _changeBoxWifi() async {
+    final result = await Navigator.of(context).push<AddedController>(
+      MaterialPageRoute(builder: (_) => const AddControllerScreen()),
+    );
+    if (!mounted || result == null) return;
+    await _store.saveRealController(
+      controllerId: result.deviceId,
+      controllerName: result.name,
+      wifiName: result.wifiName,
+      controllerBaseUrl: result.stationIp.isEmpty ? null : 'http://${result.stationIp}',
+    );
+    if (!mounted) return;
+    if (result.name.isNotEmpty) setState(() => _linkName = result.name);
+    // กล่องรีสตาร์ต Wi-Fi -> ให้แอปหาเส้นทางใหม่
+    await widget.controller.connect();
   }
 
   Future<void> _configureController(AppSettings settings) async {
@@ -308,6 +375,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (!mounted || result == null) return;
+    final rename = widget.link?.rename;
+    if (rename != null) {
+      final name = result.trim();
+      if (name.isEmpty) return;
+      try {
+        await rename(name); // ชื่อเดียวกับการ์ดในฟาร์มของฉัน
+        if (!mounted) return;
+        setState(() => _linkName = name);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.text(
+                'เปลี่ยนชื่อไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง',
+                'Could not rename. Check the internet and try again.',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+    }
     await _store.updateControllerName(result);
   }
 

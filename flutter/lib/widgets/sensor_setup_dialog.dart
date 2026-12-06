@@ -87,7 +87,7 @@ class _SensorSetupDialogState extends State<SensorSetupDialog> {
         SnackBar(
           key: const Key('sensor-save-controller-offline-warning'),
           content: Text(context.l10n.text(
-            'กล่องควบคุมออฟไลน์: บันทึกเซ็นเซอร์ไม่ได้ กรุณาเชื่อมต่อกล่องควบคุมแล้วลองใหม่',
+            'กล่องควบคุมออฟไลน์: บันทึกเซ็นเซอร์ไม่ได้ ตรวจว่ากล่องเปิดอยู่และมีสัญญาณ แล้วลองอีกครั้ง',
             'Control box offline: cannot save sensor. Reconnect the control box and retry.',
           )),
         ),

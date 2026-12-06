@@ -101,6 +101,55 @@ bool beginHttps(HTTPClient &http, NetworkClientSecure &client, const String &url
   return http.begin(client, url);
 }
 
+// ---- การเชื่อมต่อ Firestore แบบใช้ซ้ำ (keep-alive) ----
+// เปิด TLS ใหม่ทุกครั้งใช้ ~1-2 วินาที; ใช้การเชื่อมต่อเดิมเหลือ ~0.1-0.3 วินาทีต่อคำขอ
+// ใช้เฉพาะใน worker task (ไม่มีงานอื่นแตะ) ถ้าการเชื่อมต่อเดิมตาย ปิดแล้วลองใหม่ 1 ครั้ง
+// HTTPClient ต้องอยู่ถาวรด้วย: ตัวทำลายของ HTTPClient ปิดการเชื่อมต่อที่ค้างไว้
+NetworkClientSecure *g_fs = nullptr;
+HTTPClient *g_fsHttp = nullptr;
+
+void fsReset() {
+  if (g_fs != nullptr) g_fs->stop();
+}
+
+// method: "GET" / "POST"; คืนรหัส HTTP (ติดลบ = ต่อไม่ได้) ใส่เนื้อหาใน out (อ่านทั้งก้อนเสมอ
+// เพื่อให้การเชื่อมต่อพร้อมสำหรับคำขอถัดไป)
+int fsRequest(bool post, const String &url, const String &token, const uint8_t *body,
+              size_t len, String &out, String *date = nullptr) {
+  if (g_fs == nullptr) {
+    g_fs = new NetworkClientSecure();
+    g_fs->setCACertBundle(rootca_crt_bundle_start,
+                          rootca_crt_bundle_end - rootca_crt_bundle_start);
+    g_fsHttp = new HTTPClient();
+  }
+  int code = -1;
+  for (int attempt = 0; attempt < 2; attempt++) {
+    HTTPClient &http = *g_fsHttp;
+    http.setReuse(true);
+    g_fs->setTimeout(10);
+    http.setTimeout(10000);
+    http.setUserAgent("SmartFarm-Cloud");
+    if (!http.begin(*g_fs, url)) {
+      fsReset();
+      continue;
+    }
+    http.addHeader("Authorization", String("Bearer ") + token);
+    if (post) http.addHeader("Content-Type", "application/json");
+    static const char *wanted[] = {"Date"};
+    if (date != nullptr) http.collectHeaders(wanted, 1);
+    code = post ? http.POST(const_cast<uint8_t *>(body), len) : http.GET();
+    if (code > 0) {
+      out = http.getString();
+      if (date != nullptr) *date = http.header("Date");
+      http.end();
+      return code;
+    }
+    http.end();
+    fsReset();  // การเชื่อมต่อเดิมถูกปิดไปแล้ว -> เปิดใหม่
+  }
+  return code;
+}
+
 // คืน idToken หรือ "" (ตั้ง g_error แล้ว)
 String signIn(const Creds &c) {
   g_state = CState::SigningIn;
@@ -154,18 +203,10 @@ int commit(const Creds &c, const String &token, const CloudSnapshot &s, const Cl
     setError("payload_invalid");
     return 2;
   }
-  NetworkClientSecure client;
-  HTTPClient http;
   const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
                      "/databases/(default)/documents:commit";
-  if (!beginHttps(http, client, url)) {
-    setError("commit_begin_failed");
-    return 2;
-  }
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("Authorization", String("Bearer ") + token);
-  const int code = http.POST((uint8_t *)body, n);
-  http.end();
+  String resp;
+  const int code = fsRequest(true, url, token, (const uint8_t *)body, n, resp);
   if (code == 200) return 0;
   if (code == 401) return 1;
   char msg[40];
@@ -178,15 +219,6 @@ int commit(const Creds &c, const String &token, const CloudSnapshot &s, const Cl
 // ---- ท่อส่งคำขอ HTTP ผ่าน Firestore: แอปเดิมคุยกับกล่องจากที่ไหนก็ได้ ----
 // แอปเขียน devices/{id}.rpc {id,m,p,b,at}; กล่องเรียก API ของตัวเองทางลูปแบ็ก (127.0.0.1)
 // แล้วเขียนคำตอบที่ devices/{id}.res {id,s,b} เส้นทางที่เปลี่ยนค่าเครือข่าย/คลาวด์/เฟิร์มแวร์ถูกห้าม
-bool rpcPathAllowed(const char *p) {
-  if (!p || strncmp(p, "/api/", 5) != 0 || strlen(p) > 160) return false;
-  if (strstr(p, "..") != nullptr) return false;
-  static const char *blocked[] = {"/api/v3/ota", "/api/v3/cloud", "/api/wifi"};
-  for (const char *b : blocked)
-    if (strncmp(p, b, strlen(b)) == 0) return false;
-  return true;
-}
-
 // คืนรหัส HTTP (ติดลบ = ต่อลูปแบ็กไม่ได้) ใส่เนื้อหาใน out
 int runLoopback(bool post, const String &path, const String &body, String &out) {
   WiFiClient client;
@@ -232,15 +264,11 @@ bool commitRpcResult(const Creds &c, const String &token, const char *id, int st
   serializeJson(d, payload);
   d.clear();
 
-  NetworkClientSecure client;
-  HTTPClient http;
   const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
                      "/databases/(default)/documents:commit";
-  if (!beginHttps(http, client, url)) return false;
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("Authorization", String("Bearer ") + token);
-  const int code = http.POST((uint8_t *)payload.c_str(), payload.length());
-  http.end();
+  String resp;
+  const int code = fsRequest(true, url, token, (const uint8_t *)payload.c_str(),
+                             payload.length(), resp);
   return code == 200;
 }
 
@@ -256,8 +284,35 @@ void handleRpc(const Creds &c, const String &token, JsonObjectConst rf, int64_t 
   }
   const char *m = rf["m"]["stringValue"] | "";
   const char *path = rf["p"]["stringValue"] | "";
+  if (m[0] == 'B') {  // GET หลาย path ในครั้งเดียว (หน้าแอปถามทุกรอบ)
+    static char paths[cloudpayload::RPC_BATCH_MAX][cloudpayload::RPC_PATH_MAX + 1];
+    const size_t n = cloudpayload::splitBatchPaths(path, paths, cloudpayload::RPC_BATCH_MAX);
+    if (n == 0) {
+      commitRpcResult(c, token, id, 403, "{\"error\":\"path_not_allowed\"}");
+      return;
+    }
+    JsonDocument d;
+    JsonArray r = d["r"].to<JsonArray>();
+    for (size_t i = 0; i < n; i++) {
+      String out;
+      const int code = runLoopback(false, String(paths[i]), String(), out);
+      JsonObject item = r.add<JsonObject>();
+      item["s"] = code > 0 ? code : 502;
+      item["b"] = code > 0 ? out : String("{\"error\":\"loopback_failed\"}");
+    }
+    g_rpcCount = g_rpcCount + 1;
+    if (measureJson(d) > kMaxRpcBody) {  // ใหญ่เกิน -> ให้แอปถามทีละ path
+      commitRpcResult(c, token, id, 507, "{\"error\":\"response_too_large\"}");
+      return;
+    }
+    String all;
+    serializeJson(d, all);
+    d.clear();
+    commitRpcResult(c, token, id, 200, all);
+    return;
+  }
   const bool post = m[0] == 'P';
-  if ((m[0] != 'G' && m[0] != 'P') || !rpcPathAllowed(path)) {
+  if ((m[0] != 'G' && m[0] != 'P') || !cloudpayload::rpcPathAllowed(path)) {
     commitRpcResult(c, token, id, 403, "{\"error\":\"path_not_allowed\"}");
     return;
   }
@@ -285,33 +340,19 @@ void queueAck(const char *id, bool ok, const char *reason) {
 int pollCommand(const Creds &c, const String &token, bool &liveFresh, bool &hadRpc) {
   liveFresh = false;
   hadRpc = false;
-  NetworkClientSecure client;
-  HTTPClient http;
   const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
                      "/databases/(default)/documents/devices/" + g_deviceId +
                      "?mask.fieldPaths=cmd&mask.fieldPaths=live&mask.fieldPaths=rpc";
-  if (!beginHttps(http, client, url)) {
-    setError("poll_begin_failed");
-    return 2;
-  }
-  http.addHeader("Authorization", String("Bearer ") + token);
-  static const char *wanted[] = {"Date"};
-  http.collectHeaders(wanted, 1);
-  const int code = http.GET();
-  if (code == 401) {
-    http.end();
-    return 1;
-  }
+  String resp;
+  String date;
+  const int code = fsRequest(false, url, token, nullptr, 0, resp, &date);
+  if (code == 401) return 1;
   if (code != 200) {
-    http.end();
     char msg[40];
     snprintf(msg, sizeof(msg), "poll_http_%d", code);
     setError(msg);
     return 2;
   }
-  const String resp = http.getString();
-  const String date = http.header("Date");
-  http.end();
 
   int64_t nowEpoch = 0;
   if (!cloudpayload::parseHttpDate(date.c_str(), nowEpoch)) return 0;  // ไม่รู้เวลา -> ไม่ทำคำสั่ง
@@ -403,6 +444,7 @@ void worker(void *) {
       g_error[0] = '\0';
       g_lastCmdId[0] = '\0';
       g_lastRpcId[0] = '\0';
+      fsReset();
     }
     const uint32_t now = millis();
     if (WiFi.status() != WL_CONNECTED) {

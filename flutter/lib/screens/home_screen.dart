@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 import '../core/localization/app_localizations.dart';
 import '../core/theme/sf_colors.dart';
 import '../services/auth_scope.dart';
 import '../services/cloud_farm_service.dart';
+import '../services/box_link.dart';
 import '../services/cloud_tunnel.dart';
 import '../services/firestore_tunnel_transport.dart';
 import '../services/firebase_cloud_farm_service.dart';
@@ -26,7 +26,6 @@ class HomeScreen extends StatefulWidget {
     this.clock,
     this.openAdd,
     this.openController,
-    this.probeLocal,
     this.tunnel,
   });
 
@@ -38,8 +37,7 @@ class HomeScreen extends StatefulWidget {
   final Future<AddedController?> Function(BuildContext context)? openAdd;
   final void Function(BuildContext context, CloudDevice device)? openController;
 
-  /// inject ในเทสต์: ตรวจว่าอยู่ใกล้กล่องไหม / สร้างท่อเน็ต
-  final Future<bool> Function(String baseUrl)? probeLocal;
+  /// inject ในเทสต์: สร้างท่อผ่านอินเทอร์เน็ต
   final TunnelTransport Function(String deviceId)? tunnel;
 
   @override
@@ -91,68 +89,41 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// ใกล้กล่อง (Wi-Fi เดียวกัน) -> คุยตรง ไกลกล่อง -> คุยผ่านอินเทอร์เน็ต (Firebase)
-  /// เปิดแอปเดิม (หน้าหลัก/อุปกรณ์/เซ็นเซอร์/ตั้งค่า) เหมือนกันทั้งสองแบบ
-  Future<bool> _reachable(String url) async {
-    if (widget.probeLocal != null) return widget.probeLocal!(url);
-    try {
-      final r = await http
-          .get(Uri.parse('$url/api/device'))
-          .timeout(const Duration(milliseconds: 1500));
-      return r.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
-  }
-
+  /// เปิดแอปเดิม (หน้าหลัก/อุปกรณ์/เซ็นเซอร์/ตั้งค่า) ของกล่องนี้
+  /// แอปเลือกเส้นทางเองทุกคำขอ: อยู่ใน Wi-Fi เดียวกับกล่อง -> คุยตรง, ไม่ใช่ -> ผ่านอินเทอร์เน็ต
+  /// และสลับไปมาเองระหว่างใช้งาน (เช่น ปิด Wi-Fi ออกจากบ้าน)
   Future<void> _open(CloudDevice d) async {
     if (widget.openController != null) {
       widget.openController!(context, d);
       return;
     }
     final nav = Navigator.of(context);
-    final uid = AuthScope.of(context).user?.uid;
     final saved = widget.settingsStore.settings;
-    final ip = d.ip.isNotEmpty
-        ? d.ip
-        : (saved.controllerId == d.id
-              ? Uri.tryParse(saved.controllerBaseUrl)?.host ?? ''
-              : '');
-    final near = ip.isNotEmpty && await _reachable('http://$ip');
+    final bases = <String>[
+      if (d.ip.isNotEmpty) 'http://${d.ip}',
+      if (saved.controllerId == d.id && saved.controllerBaseUrl.isNotEmpty)
+        saved.controllerBaseUrl,
+      // มือถือต่อ Wi-Fi ของกล่องเอง (SmartFarm-xxxxxx)
+      'http://192.168.4.1',
+    ];
+    await widget.settingsStore.saveRealController(
+      controllerId: d.id,
+      controllerName: d.name,
+      wifiName: saved.wifiName ?? '',
+      controllerBaseUrl: d.ip.isNotEmpty ? 'http://${d.ip}' : null,
+    );
     if (!mounted) return;
-    if (near) {
-      await widget.settingsStore.saveRealController(
-        controllerId: d.id,
-        controllerName: d.name,
-        wifiName: saved.wifiName ?? '',
-        controllerBaseUrl: 'http://$ip',
-      );
-      if (!mounted) return;
-      await nav.push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => MainScreen(settingsStore: widget.settingsStore),
-        ),
-      );
-      return;
-    }
-    if (!d.isOnline(_now()) || uid == null) {
-      _snack(
-        _t(
-          'กล่องออฟไลน์อยู่ จึงเปิดจากระยะไกลไม่ได้ กล่องยังทำงานตามตารางเวลาเดิมตามปกติ',
-          'The box is offline, so it cannot be opened remotely. It keeps following its schedule.',
-        ),
-      );
-      return;
-    }
     await nav.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => MainScreen(
           settingsStore: widget.settingsStore,
-          cloudRoute: CloudRoute(
+          link: BoxLink(
             deviceId: d.id,
             name: d.name,
+            localBases: bases,
             transport: widget.tunnel?.call(d.id) ?? FirestoreTunnelTransport(d.id),
             markLive: () => _cloud.markLive(d.id),
+            rename: (name) => _cloud.rename(d.id, name),
           ),
         ),
       ),

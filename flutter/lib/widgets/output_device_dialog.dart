@@ -181,7 +181,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
         SnackBar(
           key: const Key('device-save-controller-offline-warning'),
           content: Text(context.l10n.text(
-            'กล่องควบคุมออฟไลน์: ยังบันทึกอุปกรณ์ไม่ได้ กรุณาเชื่อมต่อกล่องควบคุม แล้วลองอีกครั้ง',
+            'กล่องควบคุมออฟไลน์: ยังบันทึกอุปกรณ์ไม่ได้ ตรวจว่ากล่องเปิดอยู่และมีสัญญาณ แล้วลองอีกครั้ง',
             'Controller offline: device cannot be saved. Reconnect the control box and retry.',
           )),
         ),
