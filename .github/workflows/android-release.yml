@@ -52,6 +52,27 @@ jobs:
         run: |
           if [ -n "$GSERVICES_B64" ]; then
             echo "$GSERVICES_B64" | base64 -d > android/app/google-services.json
+            # ตรวจเฉพาะว่ามี/ไม่มี (ไม่พิมพ์ค่า)
+            python3 - <<'PY'
+          import json
+          d = json.load(open('android/app/google-services.json'))
+          pid = d.get('project_info', {}).get('project_id', '?')
+          for c in d.get('client', []):
+              pkg = c.get('client_info', {}).get('android_client_info', {}).get('package_name')
+              if pkg != 'com.boraibicec.smartfarm':
+                  continue
+              types = [o.get('client_type') for o in c.get('oauth_client', [])]
+              has_android = any(o.get('client_type') == 1 for o in c.get('oauth_client', []))
+              has_web = 3 in types
+              print(f"project={pid} package={pkg} android_oauth={has_android} web_oauth={has_web}")
+              if not has_web:
+                  print("::warning::google-services.json has no web OAuth client (type 3) - Google sign-in will not work. Enable Google sign-in, add SHA, re-download the file.")
+              if not has_android:
+                  print("::warning::google-services.json has no Android OAuth client (type 1) - add SHA-1 in Firebase and re-download.")
+              break
+          else:
+              print("::warning::google-services.json has no client for com.boraibicec.smartfarm")
+          PY
           else
             echo "::warning::No GOOGLE_SERVICES_JSON_B64 - account feature will run in offline mode"
           fi
