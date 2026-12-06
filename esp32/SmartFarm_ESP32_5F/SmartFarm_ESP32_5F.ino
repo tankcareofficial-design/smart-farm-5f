@@ -60,6 +60,22 @@ static void feedCloudReporter() {
   CloudReporter::update(s);
 }
 
+// คำสั่งรีเลย์จากแอปผ่านคลาวด์ ทำที่นี่ (loop) เหมือนคำสั่งในบ้าน ผ่านการตรวจฉุกเฉินเดียวกัน
+static void runCloudCommand() {
+  CloudCommand cmd;
+  if (!CloudReporter::takeCommand(cmd)) return;
+  if (cmd.channel >= RELAY_COUNT) {
+    CloudReporter::reportResult(cmd.id, false, "bad_channel");
+    return;
+  }
+  if (cmd.on && wifiTransport.emergencyLatched()) {
+    CloudReporter::reportResult(cmd.id, false, "emergency");
+    return;
+  }
+  const bool ok = automationEngine.setManualRelay(cmd.channel, cmd.on, cmd.seconds, protocol);
+  CloudReporter::reportResult(cmd.id, ok, ok ? "ok" : "failed");
+}
+
 void setup() {
   Serial.begin(SERIAL_BAUD);
   provisioningResetManager.begin();
@@ -120,5 +136,6 @@ void loop() {
   systemHealthManager.update(wifiTransport.emergencyLatched());
   stateManager.update(protocol);
   feedCloudReporter();
+  runCloudCommand();
   delay(2);
 }

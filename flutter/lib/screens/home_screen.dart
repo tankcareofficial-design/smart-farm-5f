@@ -12,6 +12,7 @@ import '../widgets/friendly.dart';
 import 'account_screen.dart';
 import 'add_controller_screen.dart';
 import 'main_screen.dart';
+import 'remote_control_screen.dart';
 
 /// หน้าแรกหลังเข้าสู่ระบบ: "ฟาร์มของฉัน" (แบบแอปกล้อง)
 /// แตะการ์ดเพื่อเปิดหน้าควบคุมกล่อง, ปุ่มใหญ่ "เพิ่มกล่อง"
@@ -82,11 +83,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// แตะการ์ด: เปิดหน้าสั่งงานผ่านอินเทอร์เน็ต (ใช้ได้จากที่ไหนก็ได้)
   Future<void> _open(CloudDevice d) async {
     if (widget.openController != null) {
       widget.openController!(context, d);
       return;
     }
+    final uid = AuthScope.of(context).user?.uid;
+    if (uid == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => RemoteControlScreen(
+          cloud: _cloud,
+          uid: uid,
+          deviceId: d.id,
+          onOpenLocal: () => _openLocal(d),
+        ),
+      ),
+    );
+  }
+
+  /// หน้าตั้งค่า/ตารางเวลาเดิม คุยกับกล่องตรงผ่าน Wi-Fi (ต้องอยู่ใกล้กล่อง)
+  Future<void> _openLocal(CloudDevice d) async {
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     final saved = widget.settingsStore.settings;
@@ -98,8 +116,8 @@ class _HomeScreenState extends State<HomeScreen> {
         SnackBar(
           content: Text(
             _t(
-              'กล่องยังไม่ได้ส่งข้อมูลการเชื่อมต่อ กรุณารอสักครู่แล้วลองใหม่',
-              'The box has not reported yet. Please wait a moment.',
+              'ต้องอยู่ใกล้กล่องและต่อ Wi-Fi เดียวกับกล่อง จึงจะตั้งค่าได้ กรุณาลองใหม่เมื่ออยู่ที่บ้าน',
+              'Settings need you to be near the box on the same Wi-Fi. Please try again at home.',
             ),
             style: const TextStyle(fontSize: 16),
           ),

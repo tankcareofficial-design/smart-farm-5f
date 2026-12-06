@@ -10,7 +10,8 @@ import 'cloud_farm_service.dart';
 
 /// Firestore: devices/{deviceId}
 ///   ownerUid, deviceUid, name, linkedAt     <- แอป (เจ้าของ)
-///   relays, emergency, soil, temp, hum, rssi, fw, build, lastSeen  <- กล่อง
+///   cmd {id, ch, on, secs, at}, live      <- แอป (สั่งรีเลย์ / กำลังเปิดแอปอยู่)
+///   relays, emergency, soil, temp, hum, rssi, fw, build, ip, lastSeen, ack  <- กล่อง
 /// กฎอยู่ที่ docs/FIRESTORE_RULES_TH.txt
 class FirebaseCloudFarmService implements CloudFarmService {
   static const _wait = Duration(seconds: 15);
@@ -128,6 +129,49 @@ class FirebaseCloudFarmService implements CloudFarmService {
       await FirebaseFirestore.instance
           .doc('devices/$deviceId')
           .delete()
+          .timeout(_wait);
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<String> sendRelay({
+    required String deviceId,
+    required int channel,
+    required bool on,
+    required int seconds,
+  }) async {
+    final id = _randomText(14, 'abcdefghijklmnopqrstuvwxyz0123456789');
+    try {
+      final ref = FirebaseFirestore.instance.doc('devices/$deviceId');
+      // ใช้ transaction: ถ้าโทรศัพท์ไม่มีเน็ตจะล้มเหลวทันที ไม่ค้างคิวไปส่งทีหลัง
+      // (เวลาของคำสั่งเป็นเวลาเซิร์ฟเวอร์ ถ้าส่งช้ากล่องจะเห็นเป็นคำสั่งใหม่)
+      await FirebaseFirestore.instance
+          .runTransaction((tx) async {
+            tx.update(ref, {
+              'cmd': {
+                'id': id,
+                'ch': channel,
+                'on': on,
+                'secs': seconds,
+                'at': FieldValue.serverTimestamp(),
+              },
+            });
+          }, timeout: _wait)
+          .timeout(_wait + const Duration(seconds: 5));
+      return id;
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  @override
+  Future<void> markLive(String deviceId) async {
+    try {
+      await FirebaseFirestore.instance
+          .doc('devices/$deviceId')
+          .update({'live': FieldValue.serverTimestamp()})
           .timeout(_wait);
     } catch (e) {
       _fail(e);

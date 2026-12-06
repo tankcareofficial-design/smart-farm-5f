@@ -17,6 +17,11 @@ portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;  // เฉพาะ g_latest 
 SemaphoreHandle_t g_credLock = nullptr;                // ค่าตั้งที่เป็น String
 CloudSnapshot g_latest;          // จาก loop()
 volatile bool g_haveLatest = false;
+CloudCommand g_cmd;              // จาก worker -> loop() (ป้องกันด้วย g_mux)
+volatile bool g_cmdReady = false;
+CloudAck g_ack;                  // จาก loop() -> worker (ป้องกันด้วย g_mux)
+char g_lastCmdId[25] = "";       // เฉพาะ worker
+volatile uint32_t g_cmdCount = 0;
 
 // ค่าตั้ง (แก้จาก loop/เว็บเซิร์ฟเวอร์ -> ป้องกันด้วย g_credLock + g_configGen)
 String g_deviceId;
@@ -137,10 +142,11 @@ String signIn(const Creds &c) {
 }
 
 // 0 = สำเร็จ, 1 = ต้องล็อกอินใหม่, 2 = ล้มเหลวอื่น
-int commit(const Creds &c, const String &token, const CloudSnapshot &s) {
-  static char body[1024];
+int commit(const Creds &c, const String &token, const CloudSnapshot &s, const CloudAck &ack) {
+  static char body[1280];
   const size_t n = cloudpayload::buildCommitBody(body, sizeof(body), c.proj.c_str(),
-                                                 g_deviceId.c_str(), s, FW_VERSION, FW_BUILD);
+                                                 g_deviceId.c_str(), s, FW_VERSION, FW_BUILD,
+                                                 &ack);
   if (n == 0) {
     setError("payload_invalid");
     return 2;
@@ -166,6 +172,95 @@ int commit(const Creds &c, const String &token, const CloudSnapshot &s) {
   return 2;
 }
 
+void queueAck(const char *id, bool ok, const char *reason) {
+  portENTER_CRITICAL(&g_mux);
+  g_ack.pending = true;
+  snprintf(g_ack.id, sizeof(g_ack.id), "%s", id);
+  g_ack.ok = ok;
+  snprintf(g_ack.reason, sizeof(g_ack.reason), "%s", reason);
+  portEXIT_CRITICAL(&g_mux);
+}
+
+// อ่านคำสั่งจากแอป (devices/{id}.cmd) และสัญญาณ live
+// 0 = สำเร็จ, 1 = ต้องล็อกอินใหม่, 2 = ล้มเหลวอื่น
+int pollCommand(const Creds &c, const String &token, bool &liveFresh) {
+  liveFresh = false;
+  NetworkClientSecure client;
+  HTTPClient http;
+  const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
+                     "/databases/(default)/documents/devices/" + g_deviceId +
+                     "?mask.fieldPaths=cmd&mask.fieldPaths=live";
+  if (!beginHttps(http, client, url)) {
+    setError("poll_begin_failed");
+    return 2;
+  }
+  http.addHeader("Authorization", String("Bearer ") + token);
+  static const char *wanted[] = {"Date"};
+  http.collectHeaders(wanted, 1);
+  const int code = http.GET();
+  if (code == 401) {
+    http.end();
+    return 1;
+  }
+  if (code != 200) {
+    http.end();
+    char msg[40];
+    snprintf(msg, sizeof(msg), "poll_http_%d", code);
+    setError(msg);
+    return 2;
+  }
+  const String resp = http.getString();
+  const String date = http.header("Date");
+  http.end();
+
+  int64_t nowEpoch = 0;
+  if (!cloudpayload::parseHttpDate(date.c_str(), nowEpoch)) return 0;  // ไม่รู้เวลา -> ไม่ทำคำสั่ง
+
+  JsonDocument filter;
+  filter["fields"]["cmd"]["mapValue"]["fields"] = true;
+  filter["fields"]["live"]["timestampValue"] = true;
+  JsonDocument doc;
+  if (deserializeJson(doc, resp, DeserializationOption::Filter(filter))) return 0;
+
+  int64_t liveAt = 0;
+  if (cloudpayload::parseIsoUtc(doc["fields"]["live"]["timestampValue"] | "", liveAt)) {
+    const int64_t age = nowEpoch - liveAt;
+    liveFresh = age >= -30 && age <= CLOUD_LIVE_WINDOW_SEC;
+  }
+
+  JsonObjectConst cf = doc["fields"]["cmd"]["mapValue"]["fields"];
+  if (cf.isNull()) return 0;
+  const char *id = cf["id"]["stringValue"] | "";
+  if (!cloudpayload::safeToken(id, 24)) return 0;
+  if (strcmp(id, g_lastCmdId) == 0) return 0;  // ทำ/ตอบไปแล้ว
+  if (g_cmdReady) return 0;                    // รอ loop() รับคำสั่งก่อนหน้า
+
+  snprintf(g_lastCmdId, sizeof(g_lastCmdId), "%s", id);
+  int64_t cmdAt = 0;
+  if (!cloudpayload::parseIsoUtc(cf["at"]["timestampValue"] | "", cmdAt) ||
+      !cloudpayload::commandFresh(cmdAt, nowEpoch)) {
+    queueAck(id, false, "expired");
+    return 0;
+  }
+  const int ch = atoi(cf["ch"]["integerValue"] | "-1");
+  const long secs = atol(cf["secs"]["integerValue"] | "0");
+  if (ch < 0 || ch > 7 || !cf["on"]["booleanValue"].is<bool>()) {
+    queueAck(id, false, "bad_command");
+    return 0;
+  }
+  CloudCommand cmd;
+  snprintf(cmd.id, sizeof(cmd.id), "%s", id);
+  cmd.channel = (uint8_t)ch;
+  cmd.on = cf["on"]["booleanValue"].as<bool>();
+  cmd.seconds = cloudpayload::clampSeconds(secs);
+  portENTER_CRITICAL(&g_mux);
+  g_cmd = cmd;
+  g_cmdReady = true;
+  portEXIT_CRITICAL(&g_mux);
+  g_cmdCount = g_cmdCount + 1;
+  return 0;
+}
+
 void worker(void *) {
   String token;
   uint32_t tokenAtMs = 0;
@@ -175,6 +270,7 @@ void worker(void *) {
   uint32_t lastSentMs = 0;
   uint32_t backoffMs = 0;
   uint32_t nextTryMs = 0;
+  uint32_t nextPollMs = 0;
   uint32_t configAtMs = 0;
 
   for (;;) {
@@ -192,8 +288,10 @@ void worker(void *) {
       hasSent = false;
       backoffMs = 0;
       nextTryMs = 0;
+      nextPollMs = 0;
       configAtMs = millis();
       g_error[0] = '\0';
+      g_lastCmdId[0] = '\0';
     }
     const uint32_t now = millis();
     if (WiFi.status() != WL_CONNECTED) {
@@ -204,11 +302,18 @@ void worker(void *) {
     if (!g_haveLatest) continue;
 
     CloudSnapshot snap;
+    CloudAck ack;
     portENTER_CRITICAL(&g_mux);
     snap = g_latest;
+    ack = g_ack;
     portEXIT_CRITICAL(&g_mux);
 
-    if (!cloudpayload::shouldSend(snap, sent, hasSent, now - lastSentMs)) continue;
+    const uint32_t sinceSent = now - lastSentMs;
+    const bool needSend = cloudpayload::shouldSend(snap, sent, hasSent, sinceSent) ||
+                          (ack.pending && hasSent && sinceSent >= 1500);
+    // ถามคำสั่งหลังส่งสถานะสำเร็จครั้งแรก (เอกสารต้องมีแล้ว)
+    const bool needPoll = hasSent && (int32_t)(now - nextPollMs) >= 0;
+    if (!needSend && !needPoll) continue;
     if (ESP.getFreeHeap() < kMinFreeHeap) {
       setError("low_memory");
       nextTryMs = now + 30000;
@@ -228,12 +333,28 @@ void worker(void *) {
       tokenAtMs = millis();
     }
 
-    int r = commit(c, token, snap);
+    if (needPoll) {
+      bool live = false;
+      const int pr = pollCommand(c, token, live);
+      if (pr == 1) {
+        token = "";
+        continue;
+      }
+      nextPollMs = millis() + (pr == 0 && live ? CLOUD_POLL_LIVE_MS
+                                               : CLOUD_POLL_IDLE_MS);
+      if (pr == 0 && g_state == CState::Error && strncmp(g_error, "poll_", 5) == 0) {
+        g_error[0] = '\0';
+        g_state = CState::Online;
+      }
+      if (!needSend) continue;
+    }
+
+    int r = commit(c, token, snap, ack);
     if (r == 1) {  // token หมดอายุก่อนกำหนด
       token = signIn(c);
       if (!token.isEmpty()) {
         tokenAtMs = millis();
-        r = commit(c, token, snap);
+        r = commit(c, token, snap, ack);
       } else {
         r = 2;
       }
@@ -247,6 +368,11 @@ void worker(void *) {
       g_error[0] = '\0';
       g_state = CState::Online;
       backoffMs = 0;
+      if (ack.pending) {
+        portENTER_CRITICAL(&g_mux);
+        if (strcmp(g_ack.id, ack.id) == 0) g_ack.pending = false;  // ถ้ามีคำตอบใหม่กว่า ให้คงไว้
+        portEXIT_CRITICAL(&g_mux);
+      }
     } else {
       if (r == 1) token = "";
       backoffMs = nextBackoff(backoffMs);
@@ -274,6 +400,19 @@ void CloudReporter::update(const CloudSnapshot &snapshot) {
   g_latest = snapshot;
   portEXIT_CRITICAL(&g_mux);
   g_haveLatest = true;
+}
+
+bool CloudReporter::takeCommand(CloudCommand &out) {
+  if (!g_cmdReady) return false;
+  portENTER_CRITICAL(&g_mux);
+  out = g_cmd;
+  g_cmdReady = false;
+  portEXIT_CRITICAL(&g_mux);
+  return true;
+}
+
+void CloudReporter::reportResult(const char *id, bool ok, const char *reason) {
+  queueAck(id, ok, reason);
 }
 
 bool CloudReporter::configure(const String &apiKey, const String &projectId,
@@ -326,6 +465,7 @@ void CloudReporter::writeJson(JsonObject out) {
   out["docId"] = g_deviceId;
   out["okCount"] = (uint32_t)g_okCount;
   out["failCount"] = (uint32_t)g_failCount;
+  out["commandCount"] = (uint32_t)g_cmdCount;
   if (g_lastOkMs != 0) out["lastOkAgeSec"] = (uint32_t)((millis() - g_lastOkMs) / 1000UL);
   if (g_error[0] != '\0') out["error"] = g_error;
 }

@@ -125,6 +125,26 @@ class FakeCloud implements CloudFarmService {
 
   @override
   Future<void> unlink(String deviceId) async => unlinked.add(deviceId);
+
+  final sent = <Map<String, Object>>[];
+  AuthFailure? sendError;
+  int live = 0;
+
+  @override
+  Future<String> sendRelay({
+    required String deviceId,
+    required int channel,
+    required bool on,
+    required int seconds,
+  }) async {
+    if (sendError != null) throw sendError!;
+    final id = 'cmd${sent.length + 1}';
+    sent.add({'id': id, 'device': deviceId, 'ch': channel, 'on': on, 'secs': seconds});
+    return id;
+  }
+
+  @override
+  Future<void> markLive(String deviceId) async => live++;
 }
 
 class FakeBox implements BoxSetupApi {

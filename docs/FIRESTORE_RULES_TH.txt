@@ -1,4 +1,4 @@
-วิธีวางกฎ Firestore ของ Smart Farm+ (สำรองข้อมูล + ดูฟาร์มจากระยะไกล)
+วิธีวางกฎ Firestore ของ Smart Farm+ (สำรองข้อมูล + ดูและสั่งฟาร์มจากระยะไกล)
 Firebase Console > Firestore Database > แท็บ Rules > ลบของเดิมทั้งหมด > วางข้อความระหว่างเส้นนี้ > Publish
 ------------------------------------------------------------
 rules_version = '2';
@@ -45,11 +45,34 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 40
           && request.resource.data.linkedAt == request.time;
 
+      // เจ้าของสั่งรีเลย์ (cmd) และบอกว่ากำลังเปิดแอปอยู่ (live) — เวลาเป็นเวลาเซิร์ฟเวอร์เสมอ
+      allow update: if request.auth != null
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['cmd', 'live'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cmd'])
+              || (request.resource.data.cmd.keys().hasOnly(['id', 'ch', 'on', 'secs', 'at'])
+                  && request.resource.data.cmd.id is string
+                  && request.resource.data.cmd.id.size() >= 6
+                  && request.resource.data.cmd.id.size() <= 24
+                  && request.resource.data.cmd.id.matches('[A-Za-z0-9_-]+')
+                  && request.resource.data.cmd.ch is int
+                  && request.resource.data.cmd.ch >= 0
+                  && request.resource.data.cmd.ch <= 7
+                  && request.resource.data.cmd.on is bool
+                  && request.resource.data.cmd.secs is int
+                  && request.resource.data.cmd.secs >= 30
+                  && request.resource.data.cmd.secs <= 3600
+                  && request.resource.data.cmd.at == request.time))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['live'])
+              || request.resource.data.live == request.time);
+
       // กล่องรายงานสถานะ (เฉพาะฟิลด์เหล่านี้ และ lastSeen ต้องเป็นเวลาเซิร์ฟเวอร์)
       allow update: if request.auth != null
           && resource.data.deviceUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen'])
+               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen', 'ack'])
           && request.resource.data.relays is int
           && request.resource.data.relays >= 0 && request.resource.data.relays <= 255
           && request.resource.data.emergency is bool
@@ -62,7 +85,14 @@ service cloud.firestore {
           && request.resource.data.build is int
           && request.resource.data.ip is string
           && request.resource.data.ip.size() <= 15
-          && request.resource.data.lastSeen == request.time;
+          && request.resource.data.lastSeen == request.time
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ack'])
+              || (request.resource.data.ack.keys().hasOnly(['id', 'ok', 'reason'])
+                  && request.resource.data.ack.id is string
+                  && request.resource.data.ack.id.size() <= 24
+                  && request.resource.data.ack.ok is bool
+                  && request.resource.data.ack.reason is string
+                  && request.resource.data.ack.reason.size() <= 23));
 
       allow delete: if request.auth != null
           && resource.data.ownerUid == request.auth.uid;

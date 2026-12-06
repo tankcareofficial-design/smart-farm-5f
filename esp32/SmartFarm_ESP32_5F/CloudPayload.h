@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <time.h>
 
 struct CloudSnapshot {
   uint8_t relayMask = 0;   // bit0 = CH1
@@ -16,6 +17,29 @@ struct CloudSnapshot {
   int rssi = 0;            // dBm (ไม่ใช้ตัดสินว่าเปลี่ยน)
   char ip[16] = "";        // IP ในบ้าน ให้แอปแตะการ์ดแล้วคุยกับกล่องตรงได้
 };
+
+// คำสั่งจากแอป (Firestore devices/{id}.cmd) — กล่องรับแล้วสั่งรีเลย์ใน loop()
+struct CloudCommand {
+  char id[25] = "";
+  uint8_t channel = 0;   // 0 = CH1
+  bool on = false;
+  uint32_t seconds = 0;  // เวลาที่ค้างตามคำสั่ง ก่อนกลับไปใช้ตารางเดิม (รีเลย์ที่สั่งเปิดจะดับเอง)
+};
+
+// ผลการทำตามคำสั่ง เขียนกลับที่ devices/{id}.ack
+struct CloudAck {
+  bool pending = false;
+  char id[25] = "";
+  bool ok = false;
+  char reason[24] = "";
+};
+
+static constexpr uint32_t CLOUD_CMD_MIN_SECONDS = 30;
+static constexpr uint32_t CLOUD_CMD_MAX_SECONDS = 3600;       // สั่งเปิดจากไกลได้นานสุด 1 ชั่วโมง
+static constexpr int64_t CLOUD_CMD_MAX_AGE_SEC = 90;          // คำสั่งเก่ากว่านี้ไม่ทำ (กล่องเพิ่งกลับมาออนไลน์)
+static constexpr int64_t CLOUD_LIVE_WINDOW_SEC = 120;         // แอปเปิดอยู่ -> กล่องถี่ขึ้น
+static constexpr uint32_t CLOUD_POLL_LIVE_MS = 3000;
+static constexpr uint32_t CLOUD_POLL_IDLE_MS = 20000;
 
 // ระยะเวลา (ms)
 static constexpr uint32_t CLOUD_HEARTBEAT_MS = 60000;      // ส่งอย่างน้อยทุก 1 นาที
@@ -62,6 +86,61 @@ inline bool shouldSend(const CloudSnapshot &now, const CloudSnapshot &sent,
   if (stateChanged(now, sent) && sinceLastMs >= CLOUD_MIN_GAP_STATE_MS) return true;
   if (sensorsMoved(now, sent) && sinceLastMs >= CLOUD_MIN_GAP_SENSOR_MS) return true;
   return false;
+}
+
+// วันที่ (UTC) -> วินาทีตั้งแต่ 1970 ไม่พึ่ง timegm/ไทม์โซนของบอร์ด
+inline int64_t daysFromCivil(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = (unsigned)(y - era * 400);
+  const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return (int64_t)era * 146097 + (int64_t)doe - 719468;
+}
+
+inline bool epochFromParts(int y, int mo, int d, int h, int mi, int sec, int64_t &out) {
+  if (y < 2020 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 ||
+      mi < 0 || mi > 59 || sec < 0 || sec > 60)
+    return false;
+  out = daysFromCivil(y, (unsigned)mo, (unsigned)d) * 86400LL + h * 3600 + mi * 60 + sec;
+  return true;
+}
+
+// "2026-12-06T04:05:00.123Z" (Firestore timestampValue)
+inline bool parseIsoUtc(const char *s, int64_t &out) {
+  if (!s) return false;
+  int y, mo, d, h, mi, sec;
+  char t = 0;
+  if (sscanf(s, "%4d-%2d-%2d%c%2d:%2d:%2d", &y, &mo, &d, &t, &h, &mi, &sec) != 7) return false;
+  if (t != 'T') return false;
+  return epochFromParts(y, mo, d, h, mi, sec, out);
+}
+
+// "Sun, 06 Dec 2026 04:05:00 GMT" (หัว Date ของ HTTP)
+inline bool parseHttpDate(const char *s, int64_t &out) {
+  if (!s) return false;
+  static const char *months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  int d, y, h, mi, sec;
+  char mon[4] = "";
+  if (sscanf(s, "%*3s, %2d %3s %4d %2d:%2d:%2d", &d, mon, &y, &h, &mi, &sec) != 6) return false;
+  int mo = 0;
+  for (int i = 0; i < 12; ++i)
+    if (strcmp(mon, months[i]) == 0) mo = i + 1;
+  if (mo == 0) return false;
+  return epochFromParts(y, mo, d, h, mi, sec, out);
+}
+
+// คำสั่งต้องสดและไม่มาจากอนาคตเกินจริง (นาฬิกาเซิร์ฟเวอร์เดียวกันทั้งคู่)
+inline bool commandFresh(int64_t cmdEpoch, int64_t nowEpoch) {
+  const int64_t age = nowEpoch - cmdEpoch;
+  return age >= -30 && age <= CLOUD_CMD_MAX_AGE_SEC;
+}
+
+inline uint32_t clampSeconds(int64_t v) {
+  if (v < (int64_t)CLOUD_CMD_MIN_SECONDS) return CLOUD_CMD_MIN_SECONDS;
+  if (v > (int64_t)CLOUD_CMD_MAX_SECONDS) return CLOUD_CMD_MAX_SECONDS;
+  return (uint32_t)v;
 }
 
 // ต่อ string แบบปลอดภัย คืน false ถ้าล้น
@@ -111,8 +190,11 @@ inline bool safeToken(const char *s, size_t maxLen) {
 // คืนความยาว หรือ 0 ถ้าข้อมูลไม่ถูกต้อง/บัฟเฟอร์ไม่พอ
 inline size_t buildCommitBody(char *buf, size_t cap, const char *projectId,
                               const char *docId, const CloudSnapshot &s,
-                              const char *fwVersion, uint32_t fwBuild) {
-  if (!safeToken(projectId, 63) || !safeToken(docId, 40) || !safeToken(fwVersion, 48)) {
+                              const char *fwVersion, uint32_t fwBuild,
+                              const CloudAck *ack = nullptr) {
+  const bool withAck = ack && ack->pending;
+  if (!safeToken(projectId, 63) || !safeToken(docId, 40) || !safeToken(fwVersion, 48) ||
+      (withAck && (!safeToken(ack->id, 24) || !safeToken(ack->reason[0] ? ack->reason : "ok", 23)))) {
     if (cap) buf[0] = '\0';
     return 0;
   }
@@ -128,7 +210,12 @@ inline size_t buildCommitBody(char *buf, size_t cap, const char *projectId,
   o.add("\"fw\":{\"stringValue\":\"%s\"},", fwVersion);
   o.add("\"build\":{\"integerValue\":\"%u\"},", (unsigned)fwBuild);
   o.add("\"ip\":{\"stringValue\":\"%s\"}", validIp(s.ip) ? s.ip : "");
-  o.add("}},\"updateMask\":{\"fieldPaths\":[\"relays\",\"emergency\",\"soil\",\"temp\",\"hum\",\"rssi\",\"fw\",\"build\",\"ip\"]},");
+  if (withAck) {
+    o.add(",\"ack\":{\"mapValue\":{\"fields\":{\"id\":{\"stringValue\":\"%s\"},\"ok\":{\"booleanValue\":%s},\"reason\":{\"stringValue\":\"%s\"}}}}",
+          ack->id, ack->ok ? "true" : "false", ack->reason);
+  }
+  o.add("}},\"updateMask\":{\"fieldPaths\":[\"relays\",\"emergency\",\"soil\",\"temp\",\"hum\",\"rssi\",\"fw\",\"build\",\"ip\"%s]},",
+        withAck ? ",\"ack\"" : "");
   o.add("\"updateTransforms\":[{\"fieldPath\":\"lastSeen\",\"setToServerValue\":\"REQUEST_TIME\"}],");
   o.add("\"currentDocument\":{\"exists\":true}}]}");
   if (!o.ok) {

@@ -72,6 +72,42 @@ int main() {
   // too small buffer
   CHECK(buildCommitBody(buf, 100, "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1) == 0 && buf[0] == '\0');
 
+  // ---- คำสั่งจากแอป ----
+  int64_t t1 = 0, t2 = 0;
+  CHECK(parseIsoUtc("2026-12-06T04:05:00.123Z", t1));
+  CHECK(parseHttpDate("Sun, 06 Dec 2026 04:05:30 GMT", t2));
+  CHECK(t1 == 1796529900LL);        // 2026-12-06 04:05:00 UTC
+  CHECK(t2 == t1 + 30);
+  CHECK(!parseIsoUtc("2026-12-06 04:05:00Z", t1));
+  CHECK(!parseIsoUtc("garbage", t1));
+  CHECK(!parseHttpDate("Sun, 06 Foo 2026 04:05:30 GMT", t2));
+  CHECK(!parseHttpDate(nullptr, t2));
+  CHECK(commandFresh(1000, 1000));
+  CHECK(commandFresh(1000, 1090));
+  CHECK(!commandFresh(1000, 1091));      // เก่าเกินไป
+  CHECK(commandFresh(1030, 1000));       // นาฬิกาคลาดเล็กน้อยได้
+  CHECK(!commandFresh(1031, 1000));      // มาจากอนาคตเกินจริง
+  CHECK(clampSeconds(0) == 30 && clampSeconds(600) == 600 && clampSeconds(99999) == 3600);
+  CHECK(clampSeconds(-5) == 30);
+
+  // ack ถูกต่อท้ายใน body และ updateMask
+  CloudAck ack;
+  ack.pending = true; ack.ok = true;
+  snprintf(ack.id, sizeof(ack.id), "c1abc2def3");
+  snprintf(ack.reason, sizeof(ack.reason), "ok");
+  const size_t na = buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1, &ack);
+  CHECK(na > 0);
+  CHECK(strstr(buf, "\"ack\":{\"mapValue\":{\"fields\":{\"id\":{\"stringValue\":\"c1abc2def3\"}") != nullptr);
+  CHECK(strstr(buf, "\"ok\":{\"booleanValue\":true}") != nullptr);
+  CHECK(strstr(buf, "\"ip\",\"ack\"]") != nullptr);
+  { int b2 = 0, q2 = 0; for (const char *p = buf; *p; ++p) { b2 += (*p == '{') - (*p == '}'); q2 += (*p == '[') - (*p == ']'); } CHECK(b2 == 0 && q2 == 0); }
+  // ไม่มี ack = ไม่มีฟิลด์ ack
+  CHECK(buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1) > 0);
+  CHECK(strstr(buf, "\"ack\"") == nullptr);
+  // id ที่ไม่ปลอดภัยถูกปฏิเสธ
+  snprintf(ack.id, sizeof(ack.id), "a\"b");
+  CHECK(buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1, &ack) == 0);
+
   printf("%s (%d failures)\n", fails ? "FAILED" : "PASS", fails);
   return fails ? 1 : 0;
 }

@@ -14,6 +14,9 @@ class CloudDevice {
     this.hum,
     this.firmware = '',
     this.ip = '',
+    this.ackId = '',
+    this.ackOk = false,
+    this.ackReason = '',
   });
 
   /// กล่องส่ง heartbeat ทุก 1 นาที เกิน 3 นาทีถือว่าออฟไลน์
@@ -31,6 +34,11 @@ class CloudDevice {
 
   /// IP ในบ้าน ('' ถ้ายังไม่รู้)
   final String ip;
+
+  /// คำตอบล่าสุดของกล่องต่อคำสั่งจากแอป (ack.id ตรงกับรหัสที่แอปส่ง)
+  final String ackId;
+  final bool ackOk;
+  final String ackReason;
 
   bool get hasReported => lastSeen != null;
 
@@ -52,6 +60,7 @@ class CloudDevice {
         ? (m['name'] as String).trim()
         : id;
     final relays = m['relays'];
+    final ack = m['ack'];
     return CloudDevice(
       id: id,
       name: name,
@@ -63,6 +72,9 @@ class CloudDevice {
       hum: _num(m['hum']),
       firmware: m['fw'] is String ? m['fw'] as String : '',
       ip: m['ip'] is String ? m['ip'] as String : '',
+      ackId: ack is Map && ack['id'] is String ? ack['id'] as String : '',
+      ackOk: ack is Map && ack['ok'] == true,
+      ackReason: ack is Map && ack['reason'] is String ? ack['reason'] as String : '',
     );
   }
 }
@@ -103,6 +115,18 @@ abstract class CloudFarmService {
 
   /// ยกเลิกการเชื่อม (ลบเอกสาร กล่องจะเขียนต่อไม่ได้)
   Future<void> unlink(String deviceId);
+
+  /// สั่งรีเลย์ผ่านอินเทอร์เน็ต (ช่อง 0-7) [seconds] 30-3600 คืนรหัสคำสั่ง
+  /// กล่องตอบกลับที่ [CloudDevice.ackId] ต้องออนไลน์ตอนส่ง (ไม่เก็บคิวไว้ส่งทีหลัง)
+  Future<String> sendRelay({
+    required String deviceId,
+    required int channel,
+    required bool on,
+    required int seconds,
+  });
+
+  /// บอกกล่องว่าเปิดแอปอยู่ ให้กล่องรับคำสั่งเร็วขึ้น เรียกซ้ำทุก ~45 วินาที
+  Future<void> markLive(String deviceId);
 }
 
 /// ส่วนที่คุยกับกล่องตอนอยู่ใกล้ (แยกไว้ให้เทสต์ได้)
