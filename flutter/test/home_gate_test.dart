@@ -72,7 +72,15 @@ void main() {
   });
 
   group('Google and phone sign-in', () {
+    // จอสูงพอให้เห็นทุกปุ่มโดยไม่ต้องเลื่อน
+    void tallScreen(WidgetTester t) {
+      t.view.physicalSize = const Size(1200, 2600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+    }
+
     testWidgets('buttons hidden when the build does not support them', (t) async {
+      tallScreen(t);
       await t.pumpWidget(
         _app(FakeAuth(), AuthGate(settingsStore: SettingsStore(), home: const Text('HOME'))),
       );
@@ -82,6 +90,7 @@ void main() {
     });
 
     testWidgets('Google opens home', (t) async {
+      tallScreen(t);
       await t.pumpWidget(
         _app(
           FakeAuth(google: true, phone: true),
@@ -89,19 +98,18 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(const Key('welcome_google')));
       await t.tap(find.byKey(const Key('welcome_google')));
       await t.pumpAndSettle();
       expect(find.text('HOME'), findsOneWidget);
     });
 
     testWidgets('phone: number -> code -> home; wrong code explained', (t) async {
+      tallScreen(t);
       final auth = FakeAuth(phone: true);
       await t.pumpWidget(
         _app(auth, AuthGate(settingsStore: SettingsStore(), home: const Text('HOME'))),
       );
       await t.pumpAndSettle();
-      await t.ensureVisible(find.byKey(const Key('welcome_phone')));
       await t.tap(find.byKey(const Key('welcome_phone')));
       await t.pumpAndSettle();
 
