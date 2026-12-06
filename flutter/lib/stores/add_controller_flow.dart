@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/wifi_network.dart';
 import '../services/auth_service.dart';
+import '../services/box_wifi.dart';
 import '../services/cloud_farm_service.dart';
 import '../services/esp32_http_service.dart';
 
@@ -36,17 +39,31 @@ abstract class BoxSetupApi {
 
   /// false = เฟิร์มแวร์เก่าไม่มีระบบคลาวด์
   Future<bool> sendCloudLogin(DeviceLogin login);
+
+  /// ให้แอปต่อ Wi-Fi ของกล่องเอง
+  Future<BoxWifiResult> joinBoxWifi();
+
+  /// คืนโทรศัพท์ให้กลับไปใช้ Wi-Fi บ้านหรืออินเทอร์เน็ตมือถือ
+  Future<void> leaveBoxWifi();
 }
 
 class Esp32BoxSetup implements BoxSetupApi {
-  Esp32BoxSetup({Esp32HttpService? http})
-    : _http =
+  Esp32BoxSetup({Esp32HttpService? http, BoxWifi? wifi})
+    : _wifi = wifi ?? PlatformBoxWifi(),
+      _http =
           http ??
           Esp32HttpService(
             baseUrl: 'http://192.168.4.1',
             timeout: const Duration(seconds: 25),
           );
   final Esp32HttpService _http;
+  final BoxWifi _wifi;
+
+  @override
+  Future<BoxWifiResult> joinBoxWifi() => _wifi.join();
+
+  @override
+  Future<void> leaveBoxWifi() => _wifi.leave();
 
   @override
   Future<String> findBox() async {
@@ -114,6 +131,10 @@ class AddControllerFlow extends ChangeNotifier {
   String stationIp = '';
   bool cloudSupported = true;
 
+  /// แอปกำลังต่อ Wi-Fi ของกล่องให้ และผลล่าสุด (null = ยังไม่เคยลอง)
+  bool joiningBox = false;
+  BoxWifiResult? joinResult;
+
   /// 0 = กำลังส่งบัญชีกล่อง, 1 = กำลังต่อ Wi-Fi บ้าน, 2 = เสร็จ
   int connectStage = 0;
   DeviceLogin? _login;
@@ -151,6 +172,23 @@ class AddControllerFlow extends ChangeNotifier {
       error = 'need-internet';
       _notify();
     }
+  }
+
+  /// ให้แอปต่อ Wi-Fi ของกล่องเอง (ระบบถามผู้ใช้หนึ่งครั้ง) แล้วหากล่องทันที
+  Future<void> autoJoin() async {
+    if (_step != AddStep.joinBox || joiningBox) return;
+    joiningBox = true;
+    _notify();
+    BoxWifiResult r;
+    try {
+      r = await box.joinBoxWifi();
+    } catch (_) {
+      r = BoxWifiResult.failed;
+    }
+    joiningBox = false;
+    joinResult = r;
+    _notify();
+    if (r == BoxWifiResult.joined) await tryFindBox();
   }
 
   /// เรียกซ้ำระหว่างรอผู้ใช้เข้า Wi-Fi ของกล่อง คืน true เมื่อพบ
@@ -202,6 +240,7 @@ class AddControllerFlow extends ChangeNotifier {
         _go(AddStep.joinBox);
       case AddStep.joinBox:
       case AddStep.account:
+        unawaited(box.leaveBoxWifi());
         _go(AddStep.prepare);
       case AddStep.prepare:
       case AddStep.connecting:
@@ -238,6 +277,10 @@ class AddControllerFlow extends ChangeNotifier {
       return;
     }
     connectStage = 2;
+    // กล่องอยู่ Wi-Fi บ้านแล้ว ให้โทรศัพท์กลับไปใช้เน็ตปกติ เพื่อผูกกล่องกับบัญชี
+    try {
+      await box.leaveBoxWifi();
+    } catch (_) {}
     busy = false;
     _go(cloudSupported ? AddStep.backHome : AddStep.done);
   }
@@ -283,6 +326,7 @@ class AddControllerFlow extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (_step != AddStep.done) unawaited(box.leaveBoxWifi());
     super.dispose();
   }
 }

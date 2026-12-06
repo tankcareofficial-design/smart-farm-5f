@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_farm/screens/add_controller_screen.dart';
 import 'package:smart_farm/services/auth_service.dart';
+import 'package:smart_farm/services/box_wifi.dart';
 import 'package:smart_farm/stores/add_controller_flow.dart';
 
 import 'fakes/cloud_fakes.dart';
@@ -56,6 +57,40 @@ void main() {
       cloud.loginError = null;
       await f.prepareAccount();
       expect(f.step, AddStep.joinBox);
+    });
+
+    test('auto join: phone joins the box Wi-Fi itself and finds the box', () async {
+      final box = FakeBox()..autoResult = BoxWifiResult.joined;
+      final f = AddControllerFlow(cloud: FakeCloud(), box: box);
+      await f.prepareAccount();
+      await f.autoJoin();
+      expect(box.joinCalls, 1);
+      expect(f.joinResult, BoxWifiResult.joined);
+      expect(f.step, AddStep.chooseWifi);
+    });
+
+    test('auto join refused: stays on the manual instructions', () async {
+      final box = FakeBox()
+        ..autoResult = BoxWifiResult.cancelled
+        ..reachable = false;
+      final f = AddControllerFlow(cloud: FakeCloud(), box: box);
+      await f.prepareAccount();
+      await f.autoJoin();
+      expect(f.step, AddStep.joinBox);
+      expect(f.joinResult, BoxWifiResult.cancelled);
+      expect(f.joiningBox, isFalse);
+    });
+
+    test('phone is released from the box Wi-Fi once the box is on home Wi-Fi', () async {
+      final box = FakeBox()..autoResult = BoxWifiResult.joined;
+      final f = AddControllerFlow(cloud: FakeCloud(), box: box);
+      await f.prepareAccount();
+      await f.autoJoin();
+      f.chooseWifi('บ้านสวน');
+      expect(box.leaveCalls, 0);
+      await f.connect('secret');
+      expect(f.step, AddStep.backHome);
+      expect(box.leaveCalls, 1);
     });
 
     test('box not found yet: keeps waiting quietly', () async {
@@ -140,7 +175,8 @@ void main() {
     await t.tap(find.byKey(const Key('add_start')));
     await _settle(t);
     expect(find.text('เชื่อมโทรศัพท์กับกล่อง'), findsOneWidget);
-    expect(find.text('smartfarm123'), findsOneWidget);
+    // ยังไม่ลองต่ออัตโนมัติ (เทสต์ปิดการโพล) จึงไม่ต้องแสดงวิธีมือ
+    expect(find.text('smartfarm123'), findsNothing);
 
     await flow.tryFindBox();
     await _settle(t);

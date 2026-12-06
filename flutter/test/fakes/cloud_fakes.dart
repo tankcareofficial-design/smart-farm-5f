@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:smart_farm/models/wifi_network.dart';
 import 'package:smart_farm/services/auth_service.dart';
+import 'package:smart_farm/services/box_wifi.dart';
 import 'package:smart_farm/services/cloud_farm_service.dart';
 import 'package:smart_farm/stores/add_controller_flow.dart';
 
@@ -132,6 +133,20 @@ class FakeBox implements BoxSetupApi {
   bool wifiOk = true;
   DeviceLogin? sentLogin;
   String? joinedSsid;
+  BoxWifiResult autoResult = BoxWifiResult.unsupported;
+  int joinCalls = 0;
+  int leaveCalls = 0;
+
+  @override
+  Future<BoxWifiResult> joinBoxWifi() async {
+    joinCalls++;
+    return autoResult;
+  }
+
+  @override
+  Future<void> leaveBoxWifi() async {
+    leaveCalls++;
+  }
 
   @override
   Future<String> findBox() async {

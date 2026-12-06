@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/theme/sf_colors.dart';
 import '../models/wifi_network.dart';
+import '../services/box_wifi.dart';
 import '../services/firebase_cloud_farm_service.dart';
 import '../stores/add_controller_flow.dart';
 import '../widgets/friendly.dart';
@@ -78,6 +79,8 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
     if (s == AddStep.joinBox) {
       _pollingFor = s;
       _poll = Timer.periodic(const Duration(seconds: 2), (_) => _flow.tryFindBox());
+      // ให้แอปต่อ Wi-Fi ของกล่องเอง ผู้ใช้แค่กด "เชื่อมต่อ" ในหน้าต่างของโทรศัพท์
+      unawaited(_flow.autoJoin());
     } else if (s == AddStep.backHome) {
       _pollingFor = s;
       _poll = Timer.periodic(
@@ -287,24 +290,41 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
           ],
         );
       case AddStep.joinBox:
+        final manual = !_flow.joiningBox &&
+            _flow.joinResult != null &&
+            _flow.joinResult != BoxWifiResult.joined;
         return _layout(
           art: const FriendlyPulse(icon: Icons.wifi_find_rounded, color: SFColors.info),
           title: _t('เชื่อมโทรศัพท์กับกล่อง', 'Connect your phone to the box'),
-          body: _t(
-            'เปิด "ตั้งค่า" ของโทรศัพท์ > Wi-Fi แล้วเลือกเครือข่ายของกล่อง จากนั้นกลับมาที่แอปนี้',
-            'Open phone Settings > Wi-Fi, choose the box network, then come back to this app.',
-          ),
+          body: manual
+              ? _t(
+                  'ต่อให้อัตโนมัติไม่ได้ กรุณาเปิด "ตั้งค่า" ของโทรศัพท์ > Wi-Fi แล้วเลือกเครือข่ายของกล่อง จากนั้นกลับมาที่แอปนี้',
+                  'Could not connect automatically. Open phone Settings > Wi-Fi, choose the box network, then come back.',
+                )
+              : _t(
+                  'แอปจะเชื่อมต่อ Wi-Fi ของกล่องให้เอง\nเมื่อโทรศัพท์ถาม ให้กด "เชื่อมต่อ"',
+                  'The app connects to the box for you.\nWhen the phone asks, tap "Connect".',
+                ),
           middle: [
             const SizedBox(height: 18),
-            _infoRow(Icons.wifi_rounded, _t('ชื่อ Wi-Fi', 'Wi-Fi name'), 'SmartFarm-xxxxxx'),
-            const SizedBox(height: 10),
-            _infoRow(
-              Icons.key_rounded,
-              _t('รหัสผ่าน', 'Password'),
-              'smartfarm123',
-              copy: true,
-            ),
-            const SizedBox(height: 18),
+            if (manual) ...[
+              _infoRow(Icons.wifi_rounded, _t('ชื่อ Wi-Fi', 'Wi-Fi name'), 'SmartFarm-xxxxxx'),
+              const SizedBox(height: 10),
+              _infoRow(
+                Icons.key_rounded,
+                _t('รหัสผ่าน', 'Password'),
+                'smartfarm123',
+                copy: true,
+              ),
+              const SizedBox(height: 18),
+              BigButton(
+                key: const Key('add_auto_join'),
+                label: _t('ให้แอปเชื่อมต่อให้', 'Connect for me'),
+                icon: Icons.wifi_tethering_rounded,
+                onPressed: _flow.autoJoin,
+              ),
+              const SizedBox(height: 18),
+            ],
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -316,13 +336,15 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
                 const SizedBox(width: 12),
                 Flexible(
                   child: Text(
-                    _t('กำลังค้นหากล่องให้อัตโนมัติ...', 'Looking for the box...'),
+                    _flow.joiningBox
+                        ? _t('กำลังเชื่อมต่อกล่อง...', 'Connecting to the box...')
+                        : _t('กำลังค้นหากล่องให้อัตโนมัติ...', 'Looking for the box...'),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
             ),
-            if (_flow.findTries >= 15) ...[
+            if (_flow.findTries >= 15 && manual) ...[
               const SizedBox(height: 16),
               FriendlyNotice(
                 icon: Icons.lightbulb_outline_rounded,
@@ -405,8 +427,8 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
           art: const FriendlyPulse(icon: Icons.wifi_rounded),
           title: _t('กลับไปใช้ Wi-Fi บ้าน', 'Switch back to home Wi-Fi'),
           body: _t(
-            'กล่องเชื่อม Wi-Fi บ้านแล้ว\nกรุณาเปลี่ยนโทรศัพท์กลับไปใช้ Wi-Fi บ้าน (หรืออินเทอร์เน็ตมือถือ) แล้วรอสักครู่ แอปจะทำขั้นตอนสุดท้ายให้เอง',
-            'The box is on your home Wi-Fi.\nPlease switch your phone back to home Wi-Fi (or mobile data) and wait. The app will finish by itself.',
+            'กล่องเชื่อม Wi-Fi บ้านแล้ว\nโทรศัพท์จะกลับไปใช้ Wi-Fi บ้านเอง รอสักครู่ แอปจะทำขั้นตอนสุดท้ายให้เอง\nหากไม่กลับ ให้เปิด Wi-Fi บ้านหรืออินเทอร์เน็ตมือถือด้วยตนเอง',
+            'The box is on your home Wi-Fi.\nYour phone will switch back by itself. Please wait, the app will finish.\nIf it does not, turn on home Wi-Fi or mobile data yourself.',
           ),
           middle: [
             const SizedBox(height: 18),
