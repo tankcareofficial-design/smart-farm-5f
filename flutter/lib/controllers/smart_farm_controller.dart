@@ -79,6 +79,9 @@ class SmartFarmController extends ChangeNotifier {
   /// ผ่านอินเทอร์เน็ตถามห่างกว่าในบ้าน เพื่อประหยัดโควตาคลาวด์
   final Duration cloudPollInterval;
 
+  /// ใช้ช่องทางเดียวกับหน้าอื่น (ในบ้าน/ผ่านอินเทอร์เน็ต) สำหรับงานเสริม เช่น ดาวน์โหลดข้อมูลฟาร์ม
+  Esp32HttpService get http => _http;
+
   bool get managedLink => boxRoute != null;
   bool get viaCloud => boxRoute?.value == BoxRoute.cloud;
 

@@ -1,0 +1,68 @@
+#pragma once
+// รูปแบบบันทึกข้อมูลฟาร์ม (CSV) สำหรับเทรนโมเดล AI — ไม่มีโค้ดฮาร์ดแวร์ เทสต์บนคอมได้
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace datalog {
+
+static constexpr uint32_t LOG_INTERVAL_SEC = 600;          // 10 นาทีต่อแถว
+static constexpr uint32_t LOG_ROTATE_BYTES = 4UL * 1024UL * 1024UL;
+static constexpr size_t LOG_CHUNK_MAX = 12000;              // ส่งทีละไม่เกินนี้ (ผ่านท่อเน็ตได้)
+static constexpr uint8_t LOG_CHANNELS = 8;
+static constexpr const char *LOG_HEADER =
+    "# smartfarm-log v1 interval_s=600 t=local_epoch vpd_kpa=from_avg_temp_hum\n"
+    "t,temp_c,hum_pct,soil_pct,vpd_kpa,on1_s,on2_s,on3_s,on4_s,on5_s,on6_s,on7_s,on8_s,emergency\n";
+
+// VPD (kPa) จากอุณหภูมิอากาศและความชื้นสัมพัทธ์ (สมการ Tetens, FAO-56 eq.11)
+inline float vpdKpa(float tempC, float rhPct) {
+  if (isnan(tempC) || isnan(rhPct) || rhPct < 0.0f || rhPct > 100.0f) return NAN;
+  const float es = 0.6108f * expf(17.27f * tempC / (tempC + 237.3f));
+  return es * (1.0f - rhPct / 100.0f);
+}
+
+// สะสมค่าทุกวินาที แล้วเฉลี่ยเมื่อครบรอบ
+struct Accumulator {
+  double tempSum = 0, humSum = 0, soilSum = 0;
+  uint32_t tempN = 0, humN = 0, soilN = 0;
+  uint32_t onSec[LOG_CHANNELS] = {0};
+  bool emergency = false;
+
+  void add(uint8_t relayMask, float temp, float hum, float soil, bool em) {
+    if (!isnan(temp)) { tempSum += temp; tempN++; }
+    if (!isnan(hum)) { humSum += hum; humN++; }
+    if (!isnan(soil)) { soilSum += soil; soilN++; }
+    for (uint8_t i = 0; i < LOG_CHANNELS; i++)
+      if (relayMask & (1U << i)) onSec[i]++;
+    if (em) emergency = true;
+  }
+  void reset() { *this = Accumulator(); }
+};
+
+inline void fmtValue(char *out, size_t n, double sum, uint32_t count, int decimals) {
+  if (count == 0) { out[0] = '\0'; return; }
+  snprintf(out, n, "%.*f", decimals, sum / count);
+}
+
+// หนึ่งแถว CSV (คืนความยาว, 0 = buffer ไม่พอ) ค่าที่ไม่มีเซ็นเซอร์ปล่อยว่าง
+inline size_t formatRow(char *buf, size_t n, uint32_t epochLocal, const Accumulator &a) {
+  char t[12], h[12], s[12], v[12];
+  fmtValue(t, sizeof(t), a.tempSum, a.tempN, 1);
+  fmtValue(h, sizeof(h), a.humSum, a.humN, 1);
+  fmtValue(s, sizeof(s), a.soilSum, a.soilN, 1);
+  const float vp = (a.tempN && a.humN) ? vpdKpa((float)(a.tempSum / a.tempN), (float)(a.humSum / a.humN)) : NAN;
+  if (isnan(vp)) v[0] = '\0'; else snprintf(v, sizeof(v), "%.2f", vp);
+  int len = snprintf(buf, n, "%lu,%s,%s,%s,%s", (unsigned long)epochLocal, t, h, s, v);
+  if (len < 0 || (size_t)len >= n) return 0;
+  for (uint8_t i = 0; i < LOG_CHANNELS; i++) {
+    const int w = snprintf(buf + len, n - len, ",%lu", (unsigned long)a.onSec[i]);
+    if (w < 0 || (size_t)(len + w) >= n) return 0;
+    len += w;
+  }
+  const int w = snprintf(buf + len, n - len, ",%d\n", a.emergency ? 1 : 0);
+  if (w < 0 || (size_t)(len + w) >= n) return 0;
+  return (size_t)(len + w);
+}
+
+}  // namespace datalog

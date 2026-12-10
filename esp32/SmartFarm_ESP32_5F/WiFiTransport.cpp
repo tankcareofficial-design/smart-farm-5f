@@ -1,4 +1,5 @@
 #include "WiFiTransport.h"
+#include "DataLogger.h"
 #include "CloudReporter.h"
 #include "Config.h"
 #include "Protocol.h"
@@ -91,6 +92,9 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { handleDeviceEvaluate(); });
   _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { handleDeviceDelete(); });
   _server.on("/api/v3/runtime", HTTP_GET, [this]() { handleRuntime(); });
+  _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
+  _server.on("/api/v3/log/chunk", HTTP_GET, [this]() { handleLogChunk(); });
+  _server.on("/api/v3/log/clear", HTTP_POST, [this]() { handleLogClear(); });
   _server.on("/api/v3/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
   _server.on("/api/v3/ota/check", HTTP_POST, [this]() { handleOtaCheck(); });
   _server.on("/api/v3/ota/install", HTTP_POST, [this]() { handleOtaInstall(); });
@@ -699,6 +703,45 @@ void WiFiTransport::addCorsHeaders() {
   _server.sendHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   _server.sendHeader("Access-Control-Allow-Headers", "Content-Type,Accept");
   _server.sendHeader("Cache-Control", "no-store");
+}
+
+// ---- บันทึกข้อมูลฟาร์ม (สำหรับเทรน AI) ----
+void WiFiTransport::handleLogInfo() {
+  JsonDocument response;
+  DataLogger::writeInfo(response.to<JsonObject>());
+  sendJson(200, response);
+}
+
+void WiFiTransport::handleLogChunk() {
+  const int file = _server.hasArg("file") ? _server.arg("file").toInt() : 0;
+  const long offset = _server.hasArg("offset") ? _server.arg("offset").toInt() : 0;
+  const long len = _server.hasArg("len") ? _server.arg("len").toInt() : 12000;
+  if (file < 0 || file > 1 || offset < 0 || len <= 0) {
+    sendError(400, "invalid_args", "file 0|1, offset >= 0, len > 0");
+    return;
+  }
+  String data;
+  size_t total = 0;
+  if (!DataLogger::readChunk(file, (size_t)offset, (size_t)len, data, total)) {
+    sendError(404, "no_log", "No log file yet.");
+    return;
+  }
+  JsonDocument response;
+  response["ok"] = true;
+  response["file"] = file;
+  response["offset"] = offset;
+  response["total"] = (uint32_t)total;
+  response["next"] = (uint32_t)(offset + data.length());
+  response["eof"] = (size_t)offset + data.length() >= total;
+  response["data"] = data;
+  sendJson(200, response);
+}
+
+void WiFiTransport::handleLogClear() {
+  const bool ok = DataLogger::clear();
+  JsonDocument response;
+  response["ok"] = ok;
+  sendJson(ok ? 200 : 500, response);
 }
 
 void WiFiTransport::sendJson(int statusCode, JsonDocument &document) {

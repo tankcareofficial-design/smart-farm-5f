@@ -6,6 +6,7 @@ import '../core/localization/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../models/controller_candidate.dart';
 import '../pages/esp32_controller_page.dart';
+import '../pages/farm_log_page.dart';
 import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
@@ -133,6 +134,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? Theme.of(context).colorScheme.tertiary
                       : Theme.of(context).colorScheme.secondary,
                   onTap: () => _openController(settings),
+                ),
+                const SizedBox(height: 10),
+                SettingsTile(
+                  icon: Icons.insights_rounded,
+                  title: context.l10n.text('ข้อมูลฟาร์มสำหรับ AI', 'Farm data for AI'),
+                  subtitle: context.l10n.text(
+                    'บันทึกทุก 10 นาที ดาวน์โหลดเป็น CSV',
+                    'Recorded every 10 minutes, download as CSV',
+                  ),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => FarmLogPage(controller: widget.controller),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 _SettingsSectionTitle(

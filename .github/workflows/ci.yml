@@ -33,6 +33,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_cloud_payload.cpp -o test_cloud_payload
           ./test_cloud_payload
+          g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_datalog_format.cpp -o test_datalog_format
+          ./test_datalog_format
 
   flutter:
     name: Flutter analyze and test

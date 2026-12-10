@@ -13,6 +13,7 @@
 #include "WiFiTransport.h"
 #include "OtaOnline.h"
 #include "CloudReporter.h"
+#include "DataLogger.h"
 #include "ClockService.h"
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
@@ -58,6 +59,8 @@ static void feedCloudReporter() {
     snprintf(s.ip, sizeof(s.ip), "%s", WiFi.localIP().toString().c_str());
   }
   CloudReporter::update(s);
+  // ข้อมูลสำหรับเทรน AI (เฉลี่ยทุก 10 นาที)
+  DataLogger::sample(clockService.epochLocal(), s.relayMask, s.temp, s.hum, s.soil, s.emergency);
 }
 
 // คำสั่งรีเลย์จากแอปผ่านคลาวด์ ทำที่นี่ (loop) เหมือนคำสั่งในบ้าน ผ่านการตรวจฉุกเฉินเดียวกัน
@@ -104,6 +107,7 @@ void setup() {
                  stateManager, automationEngine, eventLog);
   wifiTransport.begin(deviceId, relayManager, stateManager, automationEngine, protocol, clockService, scheduleAutomationEngine, systemHealthManager);
   CloudReporter::begin(deviceId);
+  DataLogger::begin();
 
   Serial.println();
   Serial.println("Smart Farm+ Controller");

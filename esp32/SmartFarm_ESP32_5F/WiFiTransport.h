@@ -88,4 +88,7 @@ class WiFiTransport {
   void handleDeviceEvaluate();
   void handleDeviceDelete();
   void handleRuntime();
+  void handleLogInfo();
+  void handleLogChunk();
+  void handleLogClear();
 };

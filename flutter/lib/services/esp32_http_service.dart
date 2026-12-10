@@ -123,6 +123,18 @@ class Esp32HttpService {
 
   Future<Map<String, dynamic>> getRuntime() => _getJson('/api/v3/runtime');
 
+  // บันทึกข้อมูลฟาร์ม (สำหรับเทรน AI)
+  Future<Map<String, dynamic>> getLogInfo() => _getJson('/api/v3/log/info');
+
+  Future<Map<String, dynamic>> getLogChunk({
+    required int file,
+    required int offset,
+    int length = 12000,
+  }) => _getJson('/api/v3/log/chunk?file=$file&offset=$offset&len=$length');
+
+  Future<Map<String, dynamic>> clearLog() =>
+      _postJson('/api/v3/log/clear', const <String, dynamic>{});
+
   Future<Map<String, dynamic>> requestDevice({
     required String deviceId,
     required bool on,
