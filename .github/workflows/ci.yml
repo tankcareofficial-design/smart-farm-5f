@@ -11,7 +11,7 @@ on:
       - feature/firebase-login-r8.17
       - candidate/r8.18-cloud-remote-view-20261206
     # แก้แค่เอกสารไม่ต้องบิลด์ (ประหยัดนาที Actions)
-    paths-ignore: ['docs/**', '**/*.md']
+    paths-ignore: ['docs/**', '**/*.md', 'ai/**']
   workflow_dispatch:
 
 permissions:

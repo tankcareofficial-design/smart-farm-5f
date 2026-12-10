@@ -1,0 +1,29 @@
+{
+  "rows_train": 200000,
+  "rows_test": 450432,
+  "holdout_soil": "loam",
+  "n_params": 417,
+  "need_water": {
+    "precision": 0.334,
+    "recall": 0.615,
+    "f1": 0.433
+  },
+  "rule_soil_below_40": {
+    "precision": 0.428,
+    "recall": 0.936,
+    "f1": 0.587
+  },
+  "rule_fao_from_sensor": {
+    "precision": 0.399,
+    "recall": 0.81,
+    "f1": 0.535
+  },
+  "depletion_fraction": {
+    "mae_model": 0.05,
+    "mae_sensor_formula": 0.049
+  },
+  "refill_min": {
+    "mae": 2.01,
+    "mae_baseline_mean": 3.56
+  }
+}
