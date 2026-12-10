@@ -10,6 +10,8 @@ on:
       - candidate/r8.17-app-zone-simulator-20261121
       - feature/firebase-login-r8.17
       - candidate/r8.18-cloud-remote-view-20261206
+    # แก้แค่เอกสารไม่ต้องบิลด์ (ประหยัดนาที Actions)
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
 
 permissions:

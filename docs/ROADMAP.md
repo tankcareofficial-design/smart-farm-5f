@@ -1,51 +1,44 @@
 # Smart Farm 5F — Roadmap (โปรเจกต์จบ ปวส.)
 
-อัปเดต: 2026-11-02 · Baseline: R8.13 Rebase 3 (commit `f341108`)
+อัปเดต: 2026-12-10 · สาขาทำงาน: `candidate/r8.18-cloud-remote-view-20261206` (commit `22eed12`)
+แอป 0.9.1 (140) · เฟิร์มแวร์ `0.9.0-5f-r8.18-cloud-5` (build 5)
+
+สถานะใช้คำเดียวกันทั้งไฟล์: **PASS** (ทดสอบจริงผ่าน) · **CI** (ผ่าน analyze/test/compile แต่ยังไม่ได้ลองกับกล่องจริง) · **PENDING** · **TODO**
 
 ## เป้าหมาย
 
-1. **Local (ทำงานได้แม้ไม่มีเน็ต):** มือถือต่อ Wi-Fi ของกล่อง `SmartFarm-xxxxxx` → สั่ง Relay / Schedule ได้ (ทำแล้วเป็นส่วนใหญ่)
-2. **Remote (เปิดได้ทุกที่):** ESP32 ต่อ Wi-Fi บ้าน/ฟาร์มที่มีเน็ต → ซิงก์กับ Cloud → แอปดู/สั่งงานจากที่ไหนก็ได้ (ยังไม่เริ่ม)
-3. **ความปลอดภัยต้องมาก่อน:** ESP32 เป็นผู้ตัดสินสถานะจริงเสมอ ถ้าเน็ตหลุด กล่องต้องรัน Schedule ต่อได้เอง
+1. **Local:** ใช้งานในบ้าน/ฟาร์มได้แม้ไม่มีเน็ต กล่องทำตารางเวลาเองเสมอ
+2. **Remote:** ล็อกอินบัญชี → "ฟาร์มของฉัน" → เปิดแอปเดิม (หน้าหลัก/อุปกรณ์/เซ็นเซอร์/ตั้งค่า) ได้จากทุกที่
+3. **ความปลอดภัยมาก่อน:** กล่องเป็นผู้ตัดสินสถานะจริง ไม่สั่งซ้ำ ไม่เปิดโหลดเองหลังเน็ตกลับ
 
-## สถาปัตยกรรมเป้าหมาย
+## สถาปัตยกรรมปัจจุบัน (R8.18)
 
 ```text
-                 ┌──────────── Cloud (Firebase) ────────────┐
-                 │  Auth (login)   Realtime DB   History    │
-                 └──────▲──────────────────────────▲────────┘
-                        │ TLS (เน็ตบ้าน/4G)         │ TLS (4G/Wi-Fi ที่ไหนก็ได้)
-┌───────────────────────┴───────┐          ┌───────┴──────────┐
-│ ESP32-S3 Controller           │          │ Flutter App       │
-│ - Relay 8 ช่อง (source of truth)│◄──AP────►│ - Local mode       │
-│ - Schedule / Condition         │ 192.168.4.1│ - Remote mode     │
-│ - DS3231 RTC, SHT31            │          └──────────────────┘
-│ - HTTP API (local)             │
-│ - Cloud bridge (R9)            │
-└───────────────────────────────┘
+แอป ──(Wi-Fi เดียวกัน: HTTP ตรง)──────────────► กล่อง ESP32-S3
+ │                                                 ▲
+ └─(นอกบ้าน: Firestore devices/{id}.rpc)──► Firebase ──(กล่องถาม 1.5–8 วิ, keep-alive TLS)
+                                      ◄── devices/{id}.res ── กล่องเรียก API ตัวเองทาง 127.0.0.1
 ```
+แอปเลือกเส้นทางเองทุกคำขอ (HybridBoxClient) · กฎ Firestore: `docs/FIRESTORE_RULES_TH.txt`
 
-หลักการ Remote: แอปเขียน "คำขอ" (commandId + หมดอายุ) ลง Cloud → ESP32 อ่าน → ตรวจ ownership/emergency/schedule → สั่ง Relay → เขียนสถานะจริงกลับ
-แอปแสดงสถานะจากที่ ESP32 รายงานเท่านั้น ไม่เดาเอง
+## ขั้นตอนจนจบ 100%
 
-## ขั้นตอน
-
-| Phase | งาน | ใครทำ | สถานะ |
-|---|---|---|---|
-| 0 | ตั้ง GitHub repo + import baseline | Claude | ✅ เสร็จ |
-| 1 | ยืนยัน baseline: `flutter analyze/test`, compile ESP32, flash, smoke test | ผู้ใช้ (ต้องมีบอร์ด) | ⏳ รอ |
-| 2 | **R8.14 Stability:** RTC failure threshold (OPEN-01), แยก Online ออกจาก Clock (OPEN-02), แยก poll health ต่อ endpoint (OPEN-03), เลิก auto-sync เวลาทับ RTC เมื่อ error ชั่วคราว | Claude | ⏳ ถัดไป |
-| 3 | Hardware acceptance: Connect (OPEN-04), Edit/Save (OPEN-05), Safe Delete (OPEN-06), RTC 10 นาที → Freeze **v0.9 Local Stable** | ผู้ใช้ทดสอบ / Claude แก้ | — |
-| 4 | Production cleanup: ปิด dev Wi-Fi auto-clear (OPEN-07), รหัส AP ต่อเครื่อง, factory reset | Claude + ทดสอบ | — |
-| 5 | **R9 Remote:** Firebase project, ESP32 cloud bridge, Login ในแอป, Local/Remote auto-switch, สถานะ Offline ของกล่อง (heartbeat) | Claude + ผู้ใช้สร้าง Firebase | — |
-| 6 | ฟีเจอร์โชว์: กราฟอุณหภูมิ/ความชื้นย้อนหลัง, แจ้งเตือน (push), ประวัติการทำงาน Relay | Claude | — |
-| 7 | เล่มโปรเจกต์ 5 บท + สไลด์นำเสนอ + คู่มือการใช้งาน | Claude ร่าง / ผู้ใช้เติมรูป-ผลจริง | — |
+| Stage | งาน | สถานะ |
+|---|---|---|
+| A | **ปิดงาน Remote:** ทดสอบ cloud-5 (ในบ้าน↔5G สลับเอง, สั่งรีเลย์ผ่านเน็ต, วัดเวลาตอบสนอง), แก้ตามผล | CI · PENDING ทดสอบจริง |
+| B | **อัปเดตจากทุกที่:** repo เป็น private → OTA กล่อง/อัปเดตแอปจาก GitHub Releases โหลดไม่ได้ ต้องย้ายที่เก็บไฟล์ (Firebase Hosting หรือ repo สาธารณะสำหรับ release) + เปิด OTA ผ่านท่อเน็ตอย่างปลอดภัย | TODO (รอเลือกที่เก็บ) |
+| C | **Production/ความปลอดภัย:** รหัส Wi-Fi กล่องแยกต่อเครื่อง (ตอนนี้ `smartfarm123` ทุกเครื่อง), ล็อกคำสั่ง LAN, รีเซ็ตกล่อง/ลบออกจากบัญชีจากแอป, ล้างบัญชีกล่องค้างเมื่อตั้งค่าใหม่ | TODO |
+| D | **Hardware acceptance:** Test Matrix (connect, edit/save, safe delete, RTC 10 นาที, ไฟดับ-กลับ, เน็ตหลุด), เซ็นเซอร์จริง → freeze v0.9 | PENDING (ผู้ใช้มีบอร์ด) |
+| E | **ฟีเจอร์โชว์:** กราฟอุณหภูมิ/ความชื้นย้อนหลัง, ประวัติการทำงานรีเลย์, แจ้งเตือนในแอป (push จริงต้องใช้ Cloud Functions = แพ็กเกจเสียเงิน) | TODO |
+| F | **Release:** PR เข้า `main`, tag `v0.9.x`, APK + firmware ใน release, อัปเดตเอกสาร | TODO |
+| G | **เล่ม 5 บท + สไลด์ + คู่มือผู้ใช้** (ใช้ผล D/A เป็นตารางบทที่ 4) | TODO |
 
 ## สิ่งที่ต้องเก็บระหว่างทำ (ใช้ในเล่มบทที่ 3–4)
 
 - รูปบอร์ด, การต่อสาย, กล่องจริง (ก่อน/หลังประกอบ)
-- Screenshot แอปทุกหน้า
-- Serial log ตอนบูต / ตอน RTC error
-- ตารางผลทดสอบตาม Test Matrix ใน Handoff (ผ่าน/ไม่ผ่าน + วันที่)
-- เวลาตอบสนองสั่ง Relay (Local vs Remote) เพื่อทำตารางเปรียบเทียบ
+- Screenshot แอปทุกหน้า (ในบ้าน และผ่านอินเทอร์เน็ต)
+- Event Log / Serial log ตอนบูต, ตอนสลับเส้นทาง, ตอน RTC error
+- ตารางผลทดสอบตาม Test Matrix (ผ่าน/ไม่ผ่าน + วันที่)
+- เวลาตอบสนองสั่งรีเลย์: ในบ้าน vs ผ่านอินเทอร์เน็ต
+- การใช้โควตา Firestore ต่อวัน (หน้า Usage ใน Firebase)
 - ค่าใช้จ่ายอุปกรณ์ (BOM)
