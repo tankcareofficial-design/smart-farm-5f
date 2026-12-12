@@ -299,7 +299,7 @@ class PageHeader extends StatelessWidget {
                 style: TextStyle(fontSize: 13.5, color: context.mutedColor)),
         ]),
       ),
-      if (trailing != null) trailing!,
+      ?trailing,
     ]);
   }
 }
