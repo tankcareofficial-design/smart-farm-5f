@@ -143,14 +143,14 @@ class _SensorLabPageState extends State<SensorLabPage> {
                         '${soil['calibrated'] == true ? '' : ' · ยังไม่ได้คาลิเบรต'}',
                         'Raw ${sensorNum(soil['raw'], dec: 0)} · dry ${soil['dry']} · wet ${soil['wet']}'
                         '${soil['calibrated'] == true ? '' : ' · not calibrated'}'),
-                    soil['raw'] is num,
+                    soil['pct'] is num,
                     actions: [
                       OutlinedButton(
-                        onPressed: soil['raw'] is num ? () => _cal('soil_dry', _t('บันทึกค่าแห้ง (วางในอากาศ)', 'Save dry value (in air)')) : null,
+                        onPressed: soil['pct'] is num ? () => _cal('soil_dry', _t('บันทึกค่าแห้ง (วางในอากาศ)', 'Save dry value (in air)')) : null,
                         child: Text(_t('บันทึกค่าแห้ง', 'Set dry')),
                       ),
                       OutlinedButton(
-                        onPressed: soil['raw'] is num ? () => _cal('soil_wet', _t('บันทึกค่าเปียก (แช่น้ำ)', 'Save wet value (in water)')) : null,
+                        onPressed: soil['pct'] is num ? () => _cal('soil_wet', _t('บันทึกค่าเปียก (แช่น้ำ)', 'Save wet value (in water)')) : null,
                         child: Text(_t('บันทึกค่าเปียก', 'Set wet')),
                       ),
                     ],

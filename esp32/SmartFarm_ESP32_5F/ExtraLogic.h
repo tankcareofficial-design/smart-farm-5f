@@ -55,6 +55,9 @@ inline float waterPercent(float distCm, float emptyCm, float fullCm) {
   return p;
 }
 
+// ขา ADC ลอย/ไม่ได้ต่อ อ่านได้ค่าต่ำมาก (หลักสิบ) ส่วนเซ็นเซอร์ที่ต่ออยู่ไม่ลงต่ำกว่านี้ -> ถือว่าไม่มีเซ็นเซอร์
+inline bool soilRawPlausible(float raw) { return !isnan(raw) && raw >= 100.0f; }
+
 // ความชื้นดิน %: ค่าแห้ง/เปียกจากการคาลิเบรต (ค่าแห้งสูงกว่าเปียกสำหรับเซ็นเซอร์แบบความต้านทาน/ capacitive)
 inline float soilPercent(float raw, float dry, float wet) {
   if (isnan(raw) || dry == wet) return NAN;

@@ -13,6 +13,7 @@ float g_tankEmpty = 100.0f, g_tankFull = 25.0f;
 bool g_tankCal = false;
 
 float g_soilRaw = NAN, g_soilPct = NAN;
+bool g_soilPresent = false;
 float g_dist[5] = {NAN, NAN, NAN, NAN, NAN};
 uint8_t g_distIdx = 0;
 float g_distMed = NAN;
@@ -48,7 +49,8 @@ void readSoil() {
   for (int i = 0; i < 8; i++) { sum += analogRead(SOIL_SENSOR_ADC_PIN); delayMicroseconds(200); }
   if (SOIL_POWER_PIN >= 0) digitalWrite(SOIL_POWER_PIN, LOW);
   g_soilRaw = sum / 8.0f;
-  g_soilPct = extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet);
+  g_soilPresent = extra::soilRawPlausible(g_soilRaw);
+  g_soilPct = g_soilPresent ? extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet) : NAN;
 }
 
 void pingWater(float airTempC) {
@@ -120,6 +122,7 @@ void writeJson(JsonObject out) {
   out["ok"] = true;
   JsonObject s = out["soil"].to<JsonObject>();
   s["pin"] = SOIL_SENSOR_ADC_PIN;
+  s["present"] = g_soilPresent;
   putF(s, "raw", g_soilRaw, 0);
   putF(s, "pct", g_soilPct);
   s["dry"] = (int)g_soilDry;
@@ -144,7 +147,7 @@ void writeJson(JsonObject out) {
 bool calibrate(const String &what, String &error) {
   if (!g_prefs) { error = "not_ready"; return false; }
   if (what == "soil_dry" || what == "soil_wet") {
-    if (isnan(g_soilRaw)) { error = "no_soil_reading"; return false; }
+    if (!g_soilPresent) { error = "no_soil_reading"; return false; }
     if (what == "soil_dry") g_soilDry = g_soilRaw; else g_soilWet = g_soilRaw;
     if (fabsf(g_soilDry - g_soilWet) < 100.0f) { error = "dry_wet_too_close"; return false; }
     g_prefs->putFloat("sl_dry", g_soilDry);

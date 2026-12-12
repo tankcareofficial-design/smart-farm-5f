@@ -3,8 +3,8 @@ class AppInfo {
   const AppInfo._();
 
   static const String name = 'Smartfarm+';
-  static const String version = '0.9.3';
-  static const int buildNumber = 142;
+  static const String version = '0.9.4';
+  static const int buildNumber = 143;
   static const String edition = 'R8.18 Cloud';
   static const String fullVersion = 'Version $version ($buildNumber) • $edition';
 }

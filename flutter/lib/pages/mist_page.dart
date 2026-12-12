@@ -60,6 +60,7 @@ class _MistPageState extends State<MistPage> {
   bool _saving = false;
   bool _dirty = false;
   Timer? _timer;
+  Timer? _saveTimer;
 
   bool _enabled = false;
   int _channel = 8;
@@ -87,6 +88,7 @@ class _MistPageState extends State<MistPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _saveTimer?.cancel();
     super.dispose();
   }
 
@@ -133,6 +135,11 @@ class _MistPageState extends State<MistPage> {
   }
 
   Future<void> _save() async {
+    if (!mounted) return;
+    if (_saving) {
+      _saveTimer = Timer(const Duration(milliseconds: 800), _save);
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
@@ -155,7 +162,6 @@ class _MistPageState extends State<MistPage> {
         _dirty = false;
         _apply(s);
       });
-      messenger.showSnackBar(SnackBar(content: Text(_t('บันทึกแล้ว', 'Saved'))));
     } on Esp32HttpException {
       messenger.showSnackBar(SnackBar(
         content: Text(_t('บันทึกไม่สำเร็จ ลองอีกครั้ง', 'Could not save. Try again.')),
@@ -165,10 +171,15 @@ class _MistPageState extends State<MistPage> {
     }
   }
 
-  void _edit(VoidCallback f) => setState(() {
-        f();
-        _dirty = true;
-      });
+  // แก้ค่าแล้วบันทึกลงกล่องเองหลังหยุดแก้ ~1 วินาที (ไม่ต้องหาปุ่มบันทึก)
+  void _edit(VoidCallback f) {
+    setState(() {
+      f();
+      _dirty = true;
+    });
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 1000), _save);
+  }
 
   Widget _slider(String label, double v, double min, double max, int div,
       String unit, ValueChanged<double> on, {int dec = 0}) {
@@ -270,12 +281,15 @@ class _MistPageState extends State<MistPage> {
                     onChanged: (v) => _edit(() => _hours = v),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: (_dirty && !_saving) ? _save : null,
-                    icon: _saving
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.save_rounded),
-                    label: Text(_t('บันทึกลงกล่อง', 'Save to box')),
+                  Center(
+                    child: Text(
+                      _saving
+                          ? _t('กำลังบันทึก…', 'Saving…')
+                          : _dirty
+                              ? _t('กำลังจะบันทึกอัตโนมัติ…', 'Saving automatically…')
+                              : _t('บันทึกลงกล่องแล้ว ✓', 'Saved to the box ✓'),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
