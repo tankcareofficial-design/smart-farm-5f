@@ -147,8 +147,8 @@ class Esp32HttpService {
     double? watts,
   }) => _postJson('/api/v3/channels', <String, dynamic>{
     'ch': channel,
-    if (flowLpm != null) 'flowLpm': flowLpm,
-    if (watts != null) 'watts': watts,
+    'flowLpm': ?flowLpm,
+    'watts': ?watts,
   });
 
   // เซ็นเซอร์เสริม (ดิน/ระดับน้ำ/แสง/แรงดัน) และคาลิเบรต what = soil_dry|soil_wet|tank_empty|tank_full
