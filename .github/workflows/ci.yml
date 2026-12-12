@@ -78,10 +78,14 @@ jobs:
       - run: flutter pub get
       - name: Build debug APK
         run: flutter build apk --debug
+      - name: Name demo APK artifact
+        run: |
+          V=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          echo "DEMO_ARTIFACT=smartfarm-demo-apk-v${V%+*}-b${V#*+}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - name: Upload demo APK
         uses: actions/upload-artifact@v4
         with:
-          name: farmcart-smartgrow-r8.14-demo-apk
+          name: ${{ env.DEMO_ARTIFACT }}
           path: flutter/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14

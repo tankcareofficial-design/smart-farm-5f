@@ -114,10 +114,12 @@ jobs:
           V=$(grep '^version:' pubspec.yaml | awk '{print $2}')
           cp build/app/outputs/flutter-apk/app-release.apk "smartfarm-${V}.apk"
           echo "APK_NAME=smartfarm-${V}.apk" >> "$GITHUB_ENV"
+          # ชื่อ zip ใน Actions มีเวอร์ชัน+เลขบิลด์+รหัส commit เพื่อย้อนกลับได้ เช่น smartfarm-apk-v0.9.3-b142-79adb91
+          echo "APK_ARTIFACT=smartfarm-apk-v${V%+*}-b${V#*+}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: smartfarm-apk
+          name: ${{ env.APK_ARTIFACT }}
           path: flutter/${{ env.APK_NAME }}
 
       - name: Publish release
@@ -161,9 +163,10 @@ jobs:
             "$VER" "$BUILD" "$SIZE" "$SHA" "$URL" > firmware.json
           cat firmware.json
           echo "BIN=$BIN" >> "$GITHUB_ENV"
+          echo "FW_ARTIFACT=smartfarm-firmware-fw${BUILD}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: smartfarm-firmware
+          name: ${{ env.FW_ARTIFACT }}
           path: |
             ${{ env.BIN }}
             firmware.json
