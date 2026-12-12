@@ -19,8 +19,10 @@ import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
 import '../widgets/dashboard/dashboard_data_widgets.dart';
 import '../ai/ai_home_card.dart';
+import '../ai/ai_store.dart';
+import '../plots/home_plots_preview.dart';
+import '../plots/plot_view.dart';
 import '../ai/ai_live_page.dart';
-import '../services/esp32_http_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -30,6 +32,7 @@ class DashboardScreen extends StatefulWidget {
     required this.controller,
     required this.onNavigate,
     this.settingsStore,
+    this.aiStore,
   });
 
   final DeviceStore store;
@@ -37,6 +40,7 @@ class DashboardScreen extends StatefulWidget {
   final SmartFarmController controller;
   final ValueChanged<int> onNavigate;
   final SettingsStore? settingsStore;
+  final AiStore? aiStore;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -48,42 +52,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Listenable _dashboardListenable;
   FarmState _lastGoodState = FarmState.empty;
   Object? _lastBuildError;
-  Map<String, dynamic>? _mist;
-  Map<String, dynamic>? _ai;
-  bool _aiAvailable = true;
-  Timer? _mistTimer;
 
   @override
   void initState() {
     super.initState();
     _dashboardListenable = _createListenable();
-    _refreshMist();
-    _mistTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshMist());
   }
 
-  @override
-  void dispose() {
-    _mistTimer?.cancel();
-    super.dispose();
-  }
-
-  // ถามสมอง AI ในกล่อง (รวมสถานะพ่นหมอกมาด้วย) ทุก 10 วินาที
-  Future<void> _refreshMist() async {
-    if (!widget.controller.connected) return;
-    try {
-      final ai = await widget.controller.http.getAi();
-      if (!mounted) return;
-      setState(() {
-        _ai = ai;
-        _aiAvailable = true;
-        _mist = ai['mist'] is Map ? (ai['mist'] as Map).cast<String, dynamic>() : null;
-      });
-    } on Esp32HttpException catch (e) {
-      if (mounted && e.statusCode == 404) setState(() => _aiAvailable = false);
-    } catch (_) {
-      // เน็ตสะดุด: ใช้ค่าล่าสุด
-    }
-  }
+  Map<String, dynamic>? get _ai => widget.aiStore?.ai;
+  Map<String, dynamic>? get _mist => widget.aiStore?.mist;
 
   Future<void> _openAddDevice(BuildContext context) async {
     if (!widget.store.controllerConnected) {
@@ -105,7 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => AddDeviceSheet(store: widget.store, controller: widget.controller),
     );
-    if (added == true) _refreshMist();
+    if (added == true) unawaited(widget.aiStore?.refresh());
   }
 
   @override
@@ -124,6 +101,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     widget.sensorStore,
     widget.controller,
     if (widget.settingsStore != null) widget.settingsStore!,
+    if (widget.aiStore != null) widget.aiStore!,
   ]);
 
   FarmState _buildSafeState() {
@@ -249,12 +227,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     delayMs: 90,
                     child: AiHomeCard(
                       ai: _ai,
-                      available: _aiAvailable,
+                      available: widget.aiStore?.available ?? true,
                       onOpen: () => Navigator.of(context).push<void>(
                         MaterialPageRoute<void>(builder: (_) => AiLivePage(controller: widget.controller)),
                       ),
                     ),
                   ),
+                  if (widget.aiStore != null) ...<Widget>[
+                    FadeSlideIn(
+                      delayMs: 105,
+                      child: SFSectionTitle(
+                        context.l10n.text('แปลงของฉัน', 'My plots'),
+                        action: context.l10n.text('ดูทั้งหมด', 'View all'),
+                        onAction: () => widget.onNavigate(1),
+                      ),
+                    ),
+                    FadeSlideIn(
+                      delayMs: 110,
+                      child: HomePlotsPreview(
+                        plots: plotSummaries(_ai, thai: Localizations.localeOf(context).languageCode == 'th'),
+                        onOpen: () => widget.onNavigate(1),
+                      ),
+                    ),
+                  ],
                   FadeSlideIn(
                     delayMs: 120,
                     child: SFSectionTitle(

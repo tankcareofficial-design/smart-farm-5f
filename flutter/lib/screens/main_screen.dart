@@ -11,10 +11,11 @@ import '../services/hybrid_box_client.dart';
 import '../stores/device_store.dart';
 import '../stores/settings_store.dart';
 import '../stores/sensor_store.dart';
+import '../ai/ai_store.dart';
+import '../camera/camera_screen.dart';
+import '../plots/plots_screen.dart';
+import '../settings_v2/settings_home.dart';
 import 'dashboard_screen.dart';
-import 'devices_screen.dart';
-import 'sensor_screen.dart';
-import 'settings_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key, required this.settingsStore, this.link});
@@ -33,6 +34,7 @@ class _MainScreenState extends State<MainScreen> {
   int selectedIndex = 0;
   late final SmartFarmController farmController;
   late final DeviceStore deviceStore;
+  late final AiStore aiStore;
   final SensorStore sensorStore = SensorStore();
 
   @override
@@ -67,6 +69,7 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
     deviceStore = DeviceStore(controller: farmController);
+    aiStore = AiStore(farmController)..start();
     sensorStore.start();
     if (link != null ||
         (settings.controllerConfigured && settings.controllerAutoReconnect)) {
@@ -76,6 +79,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    aiStore.dispose();
     deviceStore.dispose();
     farmController.dispose();
     sensorStore.dispose();
@@ -84,9 +88,7 @@ class _MainScreenState extends State<MainScreen> {
 
   void _selectPage(int index) {
     setState(() => selectedIndex = index);
-    if (index == 1 && farmController.connected) {
-      unawaited(farmController.refreshClock());
-    }
+    if (index == 1) unawaited(aiStore.refresh());
   }
 
   @override
@@ -99,16 +101,15 @@ class _MainScreenState extends State<MainScreen> {
         controller: farmController,
         onNavigate: _selectPage,
         settingsStore: widget.settingsStore,
+        aiStore: aiStore,
       ),
-      DevicesScreen(
-        store: deviceStore,
-        sensorStore: sensorStore,
+      PlotsScreen(ai: aiStore, store: deviceStore, controller: farmController),
+      const CameraScreen(),
+      SettingsHome(
+        settings: widget.settingsStore,
         controller: farmController,
-      ),
-      SensorScreen(store: sensorStore, controller: farmController),
-      SettingsScreen(
-        store: widget.settingsStore,
-        controller: farmController,
+        devices: deviceStore,
+        sensors: sensorStore,
         link: widget.link,
       ),
     ];
@@ -120,19 +121,19 @@ class _MainScreenState extends State<MainScreen> {
         onDestinationSelected: _selectPage,
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.dashboard_outlined),
-            selectedIcon: const Icon(Icons.dashboard_rounded),
-            label: l10n.text('หน้าหลัก', 'Dashboard'),
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: l10n.text('หน้าหลัก', 'Home'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.power_outlined),
-            selectedIcon: const Icon(Icons.power_rounded),
-            label: l10n.text('อุปกรณ์', 'Devices'),
+            icon: const Icon(Icons.spa_outlined),
+            selectedIcon: const Icon(Icons.spa_rounded),
+            label: l10n.text('แปลงปลูก', 'Plots'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.sensors_outlined),
-            selectedIcon: const Icon(Icons.sensors_rounded),
-            label: l10n.text('เซ็นเซอร์', 'Sensors'),
+            icon: const Icon(Icons.videocam_outlined),
+            selectedIcon: const Icon(Icons.videocam_rounded),
+            label: l10n.text('กล้อง', 'Cameras'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),

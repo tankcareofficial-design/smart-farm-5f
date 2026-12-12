@@ -689,6 +689,18 @@ class SmartFarmController extends ChangeNotifier {
     }
   }
 
+  /// เปิด/ปิดช่องแบบมีเวลา (เช่น "รดเลย 5 นาที") กล่องปิดเองเมื่อครบเวลา
+  Future<bool> setRelayTimed(int channel, bool on, int seconds) async {
+    if (!connected) return false;
+    try {
+      await _http.setRelay(channel: channel, on: on, overrideSeconds: seconds);
+      unawaited(refreshNow());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> setRelay(int channel, bool on) async {
     if (channel < 0 || channel >= relays.length) {
       status = _text(
