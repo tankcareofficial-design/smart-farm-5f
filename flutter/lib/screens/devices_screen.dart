@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import '../home/add_device_sheet.dart';
 
 import '../models/output_device.dart';
 import '../stores/device_store.dart';
@@ -14,10 +16,14 @@ class DevicesScreen extends StatelessWidget {
   final DeviceStore store;
   final SensorStore sensorStore;
 
+  /// มีค่า = ปุ่มเพิ่มใช้ตัวช่วย 3 ขั้นแบบเดียวกับหน้าหลัก (แก้ไขยังใช้หน้าละเอียดเดิม)
+  final SmartFarmController? controller;
+
   const DevicesScreen({
     super.key,
     required this.store,
     required this.sensorStore,
+    this.controller,
   });
 
   Future<void> _showDeviceDialog(BuildContext context, {OutputDevice? device}) async {
@@ -30,6 +36,16 @@ class DevicesScreen extends StatelessWidget {
             'Controller offline: connect the control box in Settings before adding or editing devices.',
           )),
         ),
+      );
+      return;
+    }
+    if (device == null && controller != null) {
+      await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => AddDeviceSheet(store: store, controller: controller!),
       );
       return;
     }

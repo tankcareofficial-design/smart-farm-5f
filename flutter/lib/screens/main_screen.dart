@@ -100,7 +100,11 @@ class _MainScreenState extends State<MainScreen> {
         onNavigate: _selectPage,
         settingsStore: widget.settingsStore,
       ),
-      DevicesScreen(store: deviceStore, sensorStore: sensorStore),
+      DevicesScreen(
+        store: deviceStore,
+        sensorStore: sensorStore,
+        controller: farmController,
+      ),
       SensorScreen(store: sensorStore, controller: farmController),
       SettingsScreen(
         store: widget.settingsStore,
