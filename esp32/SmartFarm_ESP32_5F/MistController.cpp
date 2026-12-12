@@ -1,4 +1,5 @@
 #include "MistController.h"
+#include "ExtraSensors.h"
 
 namespace {
 Preferences *g_prefs = nullptr;
@@ -22,6 +23,8 @@ void save() {
   g_prefs->putUShort("mi_cap", g_cfg.hourCapS);
   g_prefs->putUChar("mi_h0", g_cfg.startHour);
   g_prefs->putUChar("mi_h1", g_cfg.endHour);
+  g_prefs->putBool("mi_nw", g_cfg.needWater);
+  g_prefs->putFloat("mi_wm", g_cfg.waterMinPct);
 }
 }  // namespace
 
@@ -39,6 +42,8 @@ void begin(Preferences &prefs) {
   g_cfg.hourCapS = prefs.getUShort("mi_cap", 600);
   g_cfg.startHour = prefs.getUChar("mi_h0", 8);
   g_cfg.endHour = prefs.getUChar("mi_h1", 18);
+  g_cfg.needWater = prefs.getBool("mi_nw", false);
+  g_cfg.waterMinPct = prefs.getFloat("mi_wm", 15.0f);
   mist::clamp(g_cfg);
 }
 
@@ -58,6 +63,7 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
   in.emergency = emergency;
   in.manualOverride = automation.isManualOverrideActive(ch);
   in.channelBusy = (scheduleMask & (1UL << ch)) != 0;
+  in.waterPct = ExtraSensors::waterPercent();
   g_lastVpd = datalog::vpdKpa(in.temp, in.hum);
 
   const mist::Decision d = g_logic.step(g_cfg, in, nowMs / 1000U);
@@ -91,6 +97,8 @@ void writeStatus(JsonObject out) {
   out["hourCapS"] = g_cfg.hourCapS;
   out["startHour"] = g_cfg.startHour;
   out["endHour"] = g_cfg.endHour;
+  out["needWater"] = g_cfg.needWater;
+  out["waterMinPct"] = g_cfg.waterMinPct;
   out["spraying"] = g_driving;
   out["reason"] = mist::reasonText(g_reason);
   out["sprays"] = g_sprayCount;
@@ -114,6 +122,8 @@ bool applyConfig(JsonObjectConst in, String &error) {
   if (!in["hourCapS"].isNull()) c.hourCapS = (uint16_t)in["hourCapS"].as<int>();
   if (!in["startHour"].isNull()) c.startHour = (uint8_t)in["startHour"].as<int>();
   if (!in["endHour"].isNull()) c.endHour = (uint8_t)in["endHour"].as<int>();
+  if (!in["needWater"].isNull()) c.needWater = in["needWater"].as<bool>();
+  if (!in["waterMinPct"].isNull()) c.waterMinPct = in["waterMinPct"].as<float>();
   mist::clamp(c);
   g_cfg = c;
   save();

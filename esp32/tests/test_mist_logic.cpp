@@ -54,6 +54,13 @@ int main() {
   { Logic l; Config k = on(); k.hourCapS = 45; k.restS = 60; l.step(k, hotDry(), 3500);
     for (uint32_t t = 3501; t < 3560; t++) l.step(k, hotDry(), t);
     CHECK(l.step(k, hotDry(), 3700).relayOn); }
+  // ระดับน้ำ: needWater เปิด -> น้ำต่ำ/ไม่มีค่า = งด, น้ำพอ = พ่น, ปิด = ไม่สน
+  { Logic l; Config k = on(); k.needWater = true; Input i = hotDry();
+    i.waterPct = NAN; CHECK(l.step(k, i, 10).reason == Reason::LockWater);
+    i.waterPct = 10.0f; CHECK(l.step(k, i, 11).reason == Reason::LockWater);
+    i.waterPct = 60.0f; CHECK(l.step(k, i, 12).relayOn);
+    i.waterPct = 5.0f; Decision x = l.step(k, i, 14); CHECK(!x.relayOn && x.reason == Reason::LockWater);
+    Logic l2; Input j = hotDry(); j.waterPct = NAN; CHECK(l2.step(c, j, 10).relayOn); }
   if (fails == 0) printf("test_mist_logic PASS\n");
   return fails ? 1 : 0;
 }

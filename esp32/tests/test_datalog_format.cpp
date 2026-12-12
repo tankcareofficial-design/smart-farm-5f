@@ -22,13 +22,16 @@ int main() {
   char row[160];
   const size_t n = formatRow(row, sizeof(row), 1765400000UL, a);
   CHECK(n > 0);
-  CHECK(strcmp(row, "1765400000,31.0,75.0,,1.12,2,0,0,0,0,0,0,1,1\n") == 0);
-  if (n && strcmp(row, "1765400000,31.0,75.0,,1.12,2,0,0,0,0,0,0,1,1\n") != 0) printf("got: %s", row);
+  CHECK(strcmp(row, "1765400000,31.0,75.0,,1.12,2,0,0,0,0,0,0,1,1,,,\n") == 0);
+  if (n && strcmp(row, "1765400000,31.0,75.0,,1.12,2,0,0,0,0,0,0,1,1,,,\n") != 0) printf("got: %s", row);
 
   // ไม่มีเซ็นเซอร์เลย: ช่องว่างแต่ยังเป็น CSV ครบคอลัมน์
   Accumulator e;
   CHECK(formatRow(row, sizeof(row), 0, e) > 0);
-  CHECK(strcmp(row, "0,,,,,0,0,0,0,0,0,0,0,0\n") == 0);
+  CHECK(strcmp(row, "0,,,,,0,0,0,0,0,0,0,0,0,,,\n") == 0);
+  // v2: แสง/แรงดัน/ระดับน้ำ
+  { Accumulator x; x.add(0, 30.0f, 60.0f, NAN, false, 50000.0f, 12.1f, 80.0f); x.add(0, 30.0f, 60.0f, NAN, false, 60000.0f, 12.3f, 70.0f);
+    formatRow(row, sizeof(row), 5, x); CHECK(strstr(row, ",0,55000,12.20,75\n") != nullptr); }
   // buffer เล็กเกิน -> 0 ไม่ล้น
   CHECK(formatRow(row, 10, 0, e) == 0);
   // จำนวนคอลัมน์ตรงหัวตาราง

@@ -1,4 +1,5 @@
 #include "StateManager.h"
+#include "ExtraSensors.h"
 #include "Protocol.h"
 #include "AutomationEngine.h"
 #include <Wire.h>
@@ -108,20 +109,9 @@ bool StateManager::readSht31(float &temperature, float &humidity) {
 }
 
 float StateManager::readSoilPercent() {
-  // Runtime check is intentional: SOIL_SENSOR_ADC_PIN is a constexpr, not a
-  // preprocessor macro. Using #if here made an undefined macro evaluate as 0
-  // and accidentally enabled ADC reads from a floating pin.
+  // ค่าจาก ExtraSensors (คาลิเบรตเก็บใน NVS, จ่ายไฟเซ็นเซอร์เฉพาะตอนอ่าน) NAN ถ้าไม่ต่อ
   if (SOIL_SENSOR_ADC_PIN < 0) return NAN;
-
-  const int raw = analogRead(SOIL_SENSOR_ADC_PIN);
-  const int dry = SOIL_ADC_DRY;
-  const int wet = SOIL_ADC_WET;
-  if (dry == wet) return NAN;
-  float percent = (static_cast<float>(raw - dry) * 100.0f) /
-                  static_cast<float>(wet - dry);
-  if (percent < 0.0f) percent = 0.0f;
-  if (percent > 100.0f) percent = 100.0f;
-  return percent;
+  return ExtraSensors::soilPercent();
 }
 
 bool StateManager::readDs3231Temperature(float &value) {

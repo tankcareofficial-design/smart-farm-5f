@@ -8,7 +8,7 @@ namespace DataLogger {
 void begin();
 // เรียกทุก ~1 วินาที epochLocal = 0 ถ้านาฬิกายังไม่ถูกต้อง
 void sample(uint32_t epochLocal, uint8_t relayMask, float temp, float hum, float soil,
-            bool emergency);
+            bool emergency, float lux = NAN, float vbus = NAN, float water = NAN);
 void writeInfo(JsonObject out);
 // file: 0 = ปัจจุบัน, 1 = ชุดก่อนหน้า คืน false ถ้าไม่มีไฟล์
 bool readChunk(int file, size_t offset, size_t maxLen, String &data, size_t &total);

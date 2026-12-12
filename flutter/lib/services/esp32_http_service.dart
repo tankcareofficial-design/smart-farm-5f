@@ -132,6 +132,12 @@ class Esp32HttpService {
     int length = 12000,
   }) => _getJson('/api/v3/log/chunk?file=$file&offset=$offset&len=$length');
 
+  // เซ็นเซอร์เสริม (ดิน/ระดับน้ำ/แสง/แรงดัน) และคาลิเบรต what = soil_dry|soil_wet|tank_empty|tank_full
+  Future<Map<String, dynamic>> getSensors() => _getJson('/api/v3/sensors');
+
+  Future<Map<String, dynamic>> calibrateSensor(String what) =>
+      _postJson('/api/v3/sensors/cal', <String, dynamic>{'what': what});
+
   // โหมดพ่นหมอก (GET = สถานะ+ค่าตั้ง, POST = ส่งเฉพาะฟิลด์ที่เปลี่ยน)
   Future<Map<String, dynamic>> getMist() => _getJson('/api/v3/mist');
 

@@ -15,6 +15,7 @@
 #include "CloudReporter.h"
 #include "DataLogger.h"
 #include "MistController.h"
+#include "ExtraSensors.h"
 #include "ClockService.h"
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
@@ -61,7 +62,8 @@ static void feedCloudReporter() {
   }
   CloudReporter::update(s);
   // ข้อมูลสำหรับเทรน AI (เฉลี่ยทุก 10 นาที)
-  DataLogger::sample(clockService.epochLocal(), s.relayMask, s.temp, s.hum, s.soil, s.emergency);
+  DataLogger::sample(clockService.epochLocal(), s.relayMask, s.temp, s.hum, s.soil, s.emergency,
+                     ExtraSensors::lux(), ExtraSensors::busVolts(), ExtraSensors::waterPercent());
 }
 
 // คำสั่งรีเลย์จากแอปผ่านคลาวด์ ทำที่นี่ (loop) เหมือนคำสั่งในบ้าน ผ่านการตรวจฉุกเฉินเดียวกัน
@@ -109,6 +111,7 @@ void setup() {
   wifiTransport.begin(deviceId, relayManager, stateManager, automationEngine, protocol, clockService, scheduleAutomationEngine, systemHealthManager);
   CloudReporter::begin(deviceId);
   DataLogger::begin();
+  ExtraSensors::begin(preferences);
   MistController::begin(preferences);
 
   Serial.println();
@@ -140,6 +143,7 @@ void loop() {
   automationEngine.updateOverrides(protocol);
   scheduleAutomationEngine.update(wifiTransport.emergencyLatched());
   systemHealthManager.update(wifiTransport.emergencyLatched());
+  ExtraSensors::update(stateManager.temperature());
   stateManager.update(protocol);
   feedCloudReporter();
   runCloudCommand();

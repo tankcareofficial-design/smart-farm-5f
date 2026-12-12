@@ -92,4 +92,5 @@ class WiFiTransport {
   void handleLogChunk();
   void handleLogClear();
   void handleMist(bool write);
+  void handleSensors(bool calibrate);
 };

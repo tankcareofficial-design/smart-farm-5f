@@ -8,6 +8,7 @@ import '../models/controller_candidate.dart';
 import '../pages/esp32_controller_page.dart';
 import '../pages/farm_log_page.dart';
 import '../pages/mist_page.dart';
+import '../pages/sensor_lab_page.dart';
 import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
@@ -161,6 +162,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
                       builder: (_) => MistPage(controller: widget.controller),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SettingsTile(
+                  icon: Icons.sensors_rounded,
+                  title: context.l10n.text('ทดสอบเซ็นเซอร์', 'Sensor test'),
+                  subtitle: context.l10n.text(
+                    'ดูค่าสด ความชื้นดิน ระดับน้ำ แสง แรงดัน และคาลิเบรต',
+                    'Live values for soil, tank level, light and voltage, plus calibration',
+                  ),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SensorLabPage(controller: widget.controller),
                     ),
                   ),
                 ),

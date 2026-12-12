@@ -14,7 +14,7 @@ uint32_t g_rows = 0;  // แถวที่เขียนตั้งแต่�
 const char *g_error = "not_started";
 
 void appendRow(uint32_t epochLocal) {
-  char row[160];
+  char row[200];
   const size_t n = datalog::formatRow(row, sizeof(row), epochLocal, g_acc);
   g_acc.reset();
   if (n == 0) return;
@@ -60,15 +60,27 @@ void begin() {
   // ครั้งแรกจะฟอร์แมตพื้นที่ (ใช้เวลาไม่กี่วินาที) ข้อมูลอยู่รอดหลังอัปเดตเฟิร์มแวร์
   g_ok = FFat.begin(true);
   g_error = g_ok ? "" : "mount_failed";
+  // ไฟล์รุ่นเก่า (v1) คอลัมน์ไม่ตรง: เก็บไว้เป็น log_old.csv แล้วเริ่มไฟล์ใหม่
+  if (g_ok && FFat.exists(kCur)) {
+    File f = FFat.open(kCur, FILE_READ);
+    String first = f ? f.readStringUntil('\n') : String();
+    if (f) f.close();
+    String want = String(datalog::LOG_HEADER);
+    want = want.substring(0, want.indexOf('\n'));
+    if (first != want) {
+      FFat.remove(kOld);
+      FFat.rename(kCur, kOld);
+    }
+  }
   g_lastWriteMs = millis();
   Serial.printf("[DataLogger] FFat %s total=%u used=%u\n", g_ok ? "OK" : "FAILED",
                 g_ok ? (unsigned)FFat.totalBytes() : 0, g_ok ? (unsigned)FFat.usedBytes() : 0);
 }
 
 void sample(uint32_t epochLocal, uint8_t relayMask, float temp, float hum, float soil,
-            bool emergency) {
+            bool emergency, float lux, float vbus, float water) {
   if (!g_ok) return;
-  g_acc.add(relayMask, temp, hum, soil, emergency);
+  g_acc.add(relayMask, temp, hum, soil, emergency, lux, vbus, water);
   if (millis() - g_lastWriteMs >= datalog::LOG_INTERVAL_SEC * 1000UL) {
     g_lastWriteMs = millis();
     appendRow(epochLocal);

@@ -6,7 +6,7 @@ void main() {
     const codes = [
       'off', 'idle', 'spray_hot_dry', 'spray_done', 'rest', 'hour_cap',
       'lock_sensor', 'lock_rh', 'lock_rain', 'lock_emergency', 'lock_manual',
-      'lock_busy', 'out_of_hours',
+      'lock_busy', 'out_of_hours', 'lock_water',
     ];
     for (final c in codes) {
       expect(mistReasonText(c, thai: true), isNot(c), reason: c);

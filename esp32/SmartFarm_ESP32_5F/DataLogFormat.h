@@ -12,8 +12,8 @@ static constexpr uint32_t LOG_ROTATE_BYTES = 4UL * 1024UL * 1024UL;
 static constexpr size_t LOG_CHUNK_MAX = 12000;              // ส่งทีละไม่เกินนี้ (ผ่านท่อเน็ตได้)
 static constexpr uint8_t LOG_CHANNELS = 8;
 static constexpr const char *LOG_HEADER =
-    "# smartfarm-log v1 interval_s=600 t=local_epoch vpd_kpa=from_avg_temp_hum\n"
-    "t,temp_c,hum_pct,soil_pct,vpd_kpa,on1_s,on2_s,on3_s,on4_s,on5_s,on6_s,on7_s,on8_s,emergency\n";
+    "# smartfarm-log v2 interval_s=600 t=local_epoch vpd_kpa=from_avg_temp_hum\n"
+    "t,temp_c,hum_pct,soil_pct,vpd_kpa,on1_s,on2_s,on3_s,on4_s,on5_s,on6_s,on7_s,on8_s,emergency,lux,vbus_v,water_pct\n";
 
 // VPD (kPa) จากอุณหภูมิอากาศและความชื้นสัมพัทธ์ (สมการ Tetens, FAO-56 eq.11)
 inline float vpdKpa(float tempC, float rhPct) {
@@ -24,12 +24,16 @@ inline float vpdKpa(float tempC, float rhPct) {
 
 // สะสมค่าทุกวินาที แล้วเฉลี่ยเมื่อครบรอบ
 struct Accumulator {
-  double tempSum = 0, humSum = 0, soilSum = 0;
-  uint32_t tempN = 0, humN = 0, soilN = 0;
+  double tempSum = 0, humSum = 0, soilSum = 0, luxSum = 0, vbusSum = 0, waterSum = 0;
+  uint32_t tempN = 0, humN = 0, soilN = 0, luxN = 0, vbusN = 0, waterN = 0;
   uint32_t onSec[LOG_CHANNELS] = {0};
   bool emergency = false;
 
-  void add(uint8_t relayMask, float temp, float hum, float soil, bool em) {
+  void add(uint8_t relayMask, float temp, float hum, float soil, bool em,
+           float lux = NAN, float vbus = NAN, float water = NAN) {
+    if (!isnan(lux)) { luxSum += lux; luxN++; }
+    if (!isnan(vbus)) { vbusSum += vbus; vbusN++; }
+    if (!isnan(water)) { waterSum += water; waterN++; }
     if (!isnan(temp)) { tempSum += temp; tempN++; }
     if (!isnan(hum)) { humSum += hum; humN++; }
     if (!isnan(soil)) { soilSum += soil; soilN++; }
@@ -60,7 +64,11 @@ inline size_t formatRow(char *buf, size_t n, uint32_t epochLocal, const Accumula
     if (w < 0 || (size_t)(len + w) >= n) return 0;
     len += w;
   }
-  const int w = snprintf(buf + len, n - len, ",%d\n", a.emergency ? 1 : 0);
+  char lx[12], vb[12], wt[12];
+  fmtValue(lx, sizeof(lx), a.luxSum, a.luxN, 0);
+  fmtValue(vb, sizeof(vb), a.vbusSum, a.vbusN, 2);
+  fmtValue(wt, sizeof(wt), a.waterSum, a.waterN, 0);
+  const int w = snprintf(buf + len, n - len, ",%d,%s,%s,%s\n", a.emergency ? 1 : 0, lx, vb, wt);
   if (w < 0 || (size_t)(len + w) >= n) return 0;
   return (size_t)(len + w);
 }

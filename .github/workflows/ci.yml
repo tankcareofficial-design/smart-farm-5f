@@ -37,6 +37,8 @@ jobs:
           ./test_datalog_format
           g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_mist_logic.cpp -o test_mist_logic
           ./test_mist_logic
+          g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_extra_logic.cpp -o test_extra_logic
+          ./test_extra_logic
 
   flutter:
     name: Flutter analyze and test

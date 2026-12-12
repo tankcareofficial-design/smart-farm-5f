@@ -19,6 +19,8 @@ struct Config {
   uint16_t hourCapS = 600;    // เพดานวินาทีพ่นรวมต่อชั่วโมง
   uint8_t startHour = 8;      // ช่วงเวลาทำงาน [start, end) ตามนาฬิกาท้องถิ่น
   uint8_t endHour = 18;
+  bool needWater = false;     // เปิดเมื่อมีเซ็นเซอร์ระดับน้ำ: น้ำต่ำหรืออ่านไม่ได้ = งดพ่น (กันปั๊มเดินแห้ง)
+  float waterMinPct = 15.0f;  // % ระดับน้ำขั้นต่ำ
 };
 
 // บีบค่าให้อยู่ในช่วงปลอดภัยเสมอ (ค่าจากแอปหรือ NVS ที่เพี้ยนจะไม่ทำให้ปั๊มเดินยาว)
@@ -35,6 +37,7 @@ inline void clamp(Config &c) {
   if (c.hourCapS > 1800) c.hourCapS = 1800;
   if (c.startHour > 23) c.startHour = 8;
   if (c.endHour > 24 || c.endHour == 0) c.endHour = 18;
+  if (!(c.waterMinPct >= 5.0f && c.waterMinPct <= 50.0f)) c.waterMinPct = 15.0f;
 }
 
 struct Input {
@@ -45,11 +48,12 @@ struct Input {
   bool emergency = false;
   bool manualOverride = false;  // ผู้ใช้สั่งช่องนี้เองอยู่
   bool channelBusy = false;     // ช่องนี้ถูกตารางเวลา/กฎอื่นควบคุม
+  float waterPct = NAN;         // ระดับน้ำในถัง % (NAN = ไม่มี/อ่านไม่ได้)
 };
 
 enum class Reason : uint8_t {
   Off, Idle, Spray, SprayEnd, Rest, Cap,
-  LockSensor, LockRh, LockRain, LockEmergency, LockManual, LockBusy, OutOfHours,
+  LockSensor, LockRh, LockRain, LockEmergency, LockManual, LockBusy, OutOfHours, LockWater,
 };
 
 inline const char *reasonText(Reason r) {
@@ -67,6 +71,7 @@ inline const char *reasonText(Reason r) {
     case Reason::LockManual: return "lock_manual";
     case Reason::LockBusy: return "lock_busy";
     case Reason::OutOfHours: return "out_of_hours";
+    case Reason::LockWater: return "lock_water";
   }
   return "?";
 }
@@ -124,6 +129,9 @@ class Logic {
     }
     if (in.hum >= cfg.rhMax) { stop(nowS); d.reason = Reason::LockRh; return d; }
     if (in.rainSoon) { stop(nowS); d.reason = Reason::LockRain; return d; }
+    if (cfg.needWater && (std::isnan(in.waterPct) || in.waterPct < cfg.waterMinPct)) {
+      stop(nowS); d.reason = Reason::LockWater; return d;
+    }
 
     if (_spraying) {
       if (nowS >= _sprayEndS || _hourSec >= cfg.hourCapS) {

@@ -22,6 +22,7 @@ String mistReasonText(String code, {required bool thai}) {
     'lock_manual': 'งดพ่น — คุณสั่งช่องนี้เองอยู่',
     'lock_busy': 'งดพ่น — ช่องนี้ถูกตารางเวลาใช้อยู่',
     'out_of_hours': 'นอกช่วงเวลาทำงาน',
+    'lock_water': 'งดพ่น — น้ำในถังน้อยหรืออ่านระดับน้ำไม่ได้',
   };
   const en = <String, String>{
     'off': 'Off',
@@ -37,6 +38,7 @@ String mistReasonText(String code, {required bool thai}) {
     'lock_manual': 'Paused — you control this channel',
     'lock_busy': 'Paused — channel used by a schedule',
     'out_of_hours': 'Outside working hours',
+    'lock_water': 'Paused — tank low or level unreadable',
   };
   return (thai ? th : en)[code] ?? code;
 }
@@ -67,6 +69,8 @@ class _MistPageState extends State<MistPage> {
   double _sprayS = 45;
   double _restS = 300;
   double _capS = 600;
+  bool _needWater = false;
+  double _waterMin = 15;
   RangeValues _hours = const RangeValues(8, 18);
 
   String _t(String th, String en) => context.l10n.text(th, en);
@@ -99,6 +103,8 @@ class _MistPageState extends State<MistPage> {
     _sprayS = _n(s['sprayS'], 45).clamp(10, 90);
     _restS = _n(s['restS'], 300).clamp(60, 900);
     _capS = _n(s['hourCapS'], 600).clamp(60, 1200);
+    _needWater = s['needWater'] == true;
+    _waterMin = _n(s['waterMinPct'], 15).clamp(5, 50);
     final a = _n(s['startHour'], 8).clamp(0, 23).toDouble();
     final b = _n(s['endHour'], 18).clamp(1, 24).toDouble();
     _hours = RangeValues(a < b ? a : 0.0, a < b ? b : 24.0);
@@ -139,6 +145,8 @@ class _MistPageState extends State<MistPage> {
         'sprayS': _sprayS.round(),
         'restS': _restS.round(),
         'hourCapS': _capS.round(),
+        'needWater': _needWater,
+        'waterMinPct': _waterMin.round(),
         'startHour': _hours.start.round(),
         'endHour': _hours.end.round(),
       });
@@ -237,6 +245,16 @@ class _MistPageState extends State<MistPage> {
                       (x) => _restS = x),
                   _slider(_t('เพดานพ่นรวมต่อชั่วโมง', 'Max spray per hour'), _capS, 60, 1200, 38, _t('วินาที', 's'),
                       (x) => _capS = x),
+                  SwitchListTile(
+                    title: Text(_t('ใช้เซ็นเซอร์ระดับน้ำกันปั๊มเดินแห้ง', 'Use tank level to prevent dry running')),
+                    subtitle: Text(_t('เปิดเมื่อติด JSN-SR04T และคาลิเบรตถังแล้ว น้ำต่ำหรืออ่านไม่ได้จะงดพ่น',
+                        'Turn on once the JSN-SR04T is fitted and the tank is calibrated. Low or unreadable level pauses spraying.')),
+                    value: _needWater,
+                    onChanged: (v) => _edit(() => _needWater = v),
+                  ),
+                  if (_needWater)
+                    _slider(_t('งดพ่นเมื่อน้ำต่ำกว่า', 'Pause when water below'), _waterMin, 5, 50, 45, '%',
+                        (x) => _waterMin = x),
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(_t(

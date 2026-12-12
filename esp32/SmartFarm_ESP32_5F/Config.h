@@ -1,11 +1,11 @@
 #pragma once
 #include <Arduino.h>
 
-static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-7";
+static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-8";
 // OTA: รหัสส่งใน header X-OTA-Key (เปลี่ยนก่อนใช้งานจริง และให้ตรงกับแอป)
 static constexpr char OTA_KEY[] = "smartfarm-ota";
 // เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้
-static constexpr uint32_t FW_BUILD = 7;
+static constexpr uint32_t FW_BUILD = 8;
 // OTA ออนไลน์: ดึง manifest จาก Release ล่าสุดของ repo นี้เท่านั้น
 static constexpr char OTA_MANIFEST_URL[] =
     "https://github.com/tankcareofficial-design/smart-farm-5f/releases/latest/download/firmware.json";
@@ -48,7 +48,12 @@ static constexpr uint8_t SHT31_ADDRESS = 0x44;
 
 // Capacitive soil sensor analog output. Change pin/calibration to match wiring.
 // Set -1 to disable soil sensor.
-static constexpr int SOIL_SENSOR_ADC_PIN = -1;
+static constexpr int SOIL_SENSOR_ADC_PIN = 1;   // ADC1 ช่อง 1 (AO ของโมดูล V2)
+// ขาจ่ายไฟให้เซ็นเซอร์ดิน (เปิดเฉพาะตอนอ่าน ถนอมขาโลหะ) ต่อ VCC ของโมดูลที่ GPIO2 หรือจะต่อ 3V3 ตรงก็ได้ (-1 = ไม่ใช้)
+static constexpr int SOIL_POWER_PIN = 2;
+// JSN-SR04T วัดระดับน้ำ: Trig → GPIO11, Echo → GPIO12 (ผ่านตัวแบ่งแรงดัน 5V→3.3V) -1 = ไม่ใช้
+static constexpr int JSN_TRIG_PIN = 11;
+static constexpr int JSN_ECHO_PIN = 12;
 static constexpr int SOIL_ADC_DRY = 3000;
 static constexpr int SOIL_ADC_WET = 1200;
 

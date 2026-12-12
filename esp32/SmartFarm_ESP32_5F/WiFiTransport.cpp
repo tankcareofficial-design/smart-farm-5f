@@ -1,6 +1,7 @@
 #include "WiFiTransport.h"
 #include "DataLogger.h"
 #include "MistController.h"
+#include "ExtraSensors.h"
 #include "CloudReporter.h"
 #include "Config.h"
 #include "Protocol.h"
@@ -96,6 +97,8 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
   _server.on("/api/v3/log/chunk", HTTP_GET, [this]() { handleLogChunk(); });
   _server.on("/api/v3/log/clear", HTTP_POST, [this]() { handleLogClear(); });
+  _server.on("/api/v3/sensors", HTTP_GET, [this]() { handleSensors(false); });
+  _server.on("/api/v3/sensors/cal", HTTP_POST, [this]() { handleSensors(true); });
   _server.on("/api/v3/mist", HTTP_GET, [this]() { handleMist(false); });
   _server.on("/api/v3/mist", HTTP_POST, [this]() { handleMist(true); });
   _server.on("/api/v3/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
@@ -745,6 +748,19 @@ void WiFiTransport::handleLogClear() {
   JsonDocument response;
   response["ok"] = ok;
   sendJson(ok ? 200 : 500, response);
+}
+
+// ---- เซ็นเซอร์เสริม + คาลิเบรต ----
+void WiFiTransport::handleSensors(bool calibrate) {
+  if (calibrate) {
+    JsonDocument request;
+    if (deserializeJson(request, _server.arg("plain"))) { sendError(400, "invalid_json", "Invalid JSON."); return; }
+    String err;
+    if (!ExtraSensors::calibrate(request["what"].as<String>(), err)) { sendError(400, err.c_str(), err); return; }
+  }
+  JsonDocument response;
+  ExtraSensors::writeJson(response.to<JsonObject>());
+  sendJson(200, response);
 }
 
 // ---- โหมดพ่นหมอก ----
