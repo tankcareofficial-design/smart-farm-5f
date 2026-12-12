@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
+import '../core/ui/farm_kit.dart';
 import '../models/output_device.dart';
 import '../services/auth_scope.dart';
 import '../services/auth_service.dart';
@@ -255,49 +256,40 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _t('บัญชีและสำรองข้อมูล', 'Account and backup'),
-          style: const TextStyle(fontWeight: FontWeight.w900),
-        ),
-      ),
-      body: ListenableBuilder(
-        listenable: auth,
-        builder: (context, _) {
-          final u = auth.user;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (!auth.available)
-                _note(
-                  Icons.cloud_off_rounded,
-                  _t(
-                    'ระบบบัญชียังไม่เปิดใช้ในแอปนี้ คุณยังควบคุมกล่องผ่าน Wi-Fi ของกล่องได้ตามปกติโดยไม่ต้องล็อกอิน',
-                    'Accounts are not enabled in this build. You can still control the controller over its Wi-Fi without signing in.',
-                  ),
-                )
-              else if (u != null)
-                ..._signedIn(auth, u)
-              else
-                ..._signedOut(auth),
-            ],
-          );
-        },
-      ),
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        final u = auth.user;
+        return SubPage(
+          title: _t('บัญชีของฉัน', 'My account'),
+          children: [
+            if (!auth.available)
+              _note(
+                Icons.cloud_off_rounded,
+                _t(
+                  'ระบบบัญชียังไม่เปิดใช้ในแอปนี้ คุณยังควบคุมกล่องผ่าน Wi-Fi ของกล่องได้ตามปกติโดยไม่ต้องล็อกอิน',
+                  'Accounts are not enabled in this build. You can still control the controller over its Wi-Fi without signing in.',
+                ),
+              )
+            else if (u != null)
+              ..._signedIn(auth, u)
+            else
+              ..._signedOut(auth),
+          ],
+        );
+      },
     );
   }
 
-  Widget _note(IconData icon, String text) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Icon(icon),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: const TextStyle(height: 1.5))),
-        ],
-      ),
+  Widget _note(IconData icon, String text) => Panel(
+    child: Row(
+      children: [
+        Icon(icon, color: context.mutedColor),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(text, style: TextStyle(height: 1.5, color: context.titleColor)),
+        ),
+      ],
     ),
   );
 
@@ -310,48 +302,122 @@ class _AccountScreenState extends State<AccountScreen> {
     ),
   );
 
+  String _method(AuthUser u) {
+    if (u.phone.isNotEmpty && u.email.isEmpty) return _t('เบอร์โทรศัพท์', 'Phone number');
+    return _t('อีเมล / Google', 'Email / Google');
+  }
+
   List<Widget> _signedIn(AuthService auth, AuthUser u) => [
-    Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          child: Text((u.name.isEmpty ? '?' : u.name[0]).toUpperCase()),
+    GlowPanel(
+      child: Row(
+        children: [
+          AccountAvatar(name: u.name, size: 64),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  u.name.isEmpty ? _t('ผู้ใช้', 'User') : u.name,
+                  key: const Key('acct_name'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  u.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .22),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.verified_rounded, color: Colors.white, size: 15),
+                    const SizedBox(width: 5),
+                    Text(_t('เข้าสู่ระบบอยู่', 'Signed in'),
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+    SectionTitle(_t('ข้อมูลบัญชี', 'Account details')),
+    Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      child: Column(children: [
+        InfoRow(icon: Icons.person_rounded, label: _t('ชื่อที่แสดง', 'Display name'),
+            value: u.name.isEmpty ? '-' : u.name),
+        if (u.email.isNotEmpty)
+          InfoRow(icon: Icons.mail_rounded, label: _t('อีเมล', 'Email'), value: u.email),
+        if (u.phone.isNotEmpty)
+          InfoRow(icon: Icons.phone_iphone_rounded, label: _t('เบอร์โทร', 'Phone'), value: u.phone),
+        InfoRow(icon: Icons.login_rounded, label: _t('เข้าสู่ระบบด้วย', 'Signed in with'), value: _method(u)),
+        InfoRow(
+          icon: Icons.fingerprint_rounded,
+          label: _t('รหัสบัญชี', 'Account ID'),
+          value: u.uid.length > 10 ? '${u.uid.substring(0, 10)}…' : u.uid,
+          last: true,
         ),
-        title: Text(u.name, key: const Key('acct_name')),
-        subtitle: Text(u.label),
-      ),
+      ]),
     ),
-    const SizedBox(height: 12),
-    _note(
-      Icons.cloud_done_rounded,
-      _t(
-        'ดูสถานะฟาร์มจากนอกบ้านได้ที่หน้า "ฟาร์มของฉัน" ส่วนการเปิด-ปิดอุปกรณ์ทำได้เมื่อโทรศัพท์อยู่ใกล้กล่อง',
-        'See your farm from anywhere on "My farm". Switching outputs works when the phone is near the box.',
+    SectionTitle(_t('บัญชีนี้ทำอะไรได้', 'What the account does')),
+    MenuGroup(children: [
+      MenuRow(
+        icon: Icons.public_rounded,
+        color: kTeal,
+        title: _t('ดูและสั่งฟาร์มจากนอกบ้าน', 'Reach your farm from anywhere'),
+        subtitle: _t('ผ่านอินเทอร์เน็ต เมื่อกล่องผูกกับบัญชีนี้แล้ว', 'Over the internet once the box is linked'),
+        trailing: const Icon(Icons.check_circle_rounded, color: kLeafBright),
       ),
-    ),
+      MenuRow(
+        icon: Icons.cloud_done_rounded,
+        color: kWater,
+        title: _t('สำรองรายการอุปกรณ์', 'Back up your device list'),
+        subtitle: _t('เปลี่ยนโทรศัพท์แล้วกู้คืนได้', 'Restore it on a new phone'),
+        trailing: const Icon(Icons.check_circle_rounded, color: kLeafBright),
+        last: true,
+      ),
+    ]),
     if (_error != null) _msg(_error!, const Color(0xFFD32F2F)),
     if (_info != null) _msg(_info!, const Color(0xFF2E7D32)),
-    const SizedBox(height: 12),
-    FilledButton.icon(
-      key: const Key('acct_backup'),
-      onPressed: _busy ? null : () => _backup(auth),
-      icon: const Icon(Icons.cloud_upload_rounded),
-      label: Text(_t('สำรองข้อมูลตอนนี้', 'Back up now')),
-    ),
-    const SizedBox(height: 8),
-    OutlinedButton.icon(
-      key: const Key('acct_restore'),
-      onPressed: _busy ? null : () => _restore(auth),
-      icon: const Icon(Icons.cloud_download_rounded),
-      label: Text(_t('กู้คืนจากคลาวด์', 'Restore from cloud')),
-    ),
-    const SizedBox(height: 8),
+    SectionTitle(_t('สำรองข้อมูล', 'Backup')),
+    Row(children: [
+      Expanded(
+        child: FilledButton.icon(
+          key: const Key('acct_backup'),
+          onPressed: _busy ? null : () => _backup(auth),
+          icon: const Icon(Icons.cloud_upload_rounded),
+          label: Text(_t('สำรองตอนนี้', 'Back up now')),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: OutlinedButton.icon(
+          key: const Key('acct_restore'),
+          onPressed: _busy ? null : () => _restore(auth),
+          icon: const Icon(Icons.cloud_download_rounded),
+          label: Text(_t('กู้คืน', 'Restore')),
+        ),
+      ),
+    ]),
+    const SizedBox(height: 18),
     OutlinedButton.icon(
       key: const Key('acct_signout'),
       onPressed: _busy ? null : () => _run(auth.signOut),
       icon: const Icon(Icons.logout_rounded),
       label: Text(_t('ออกจากระบบ', 'Sign out')),
     ),
-    const SizedBox(height: 8),
+    const SizedBox(height: 4),
     TextButton(
       key: const Key('acct_delete'),
       onPressed: _busy ? null : () => _delete(auth),
@@ -363,9 +429,23 @@ class _AccountScreenState extends State<AccountScreen> {
   ];
 
   List<Widget> _signedOut(AuthService auth) => [
-    Card(
+    GlowPanel(
+      child: Row(children: [
+        const AccountAvatar(name: '', size: 56),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            _t('เข้าสู่ระบบเพื่อดูฟาร์มจากนอกบ้าน และสำรองรายการอุปกรณ์',
+                'Sign in to reach your farm from anywhere and back up your devices'),
+            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700, height: 1.4),
+          ),
+        ),
+      ]),
+    ),
+    const SizedBox(height: 14),
+    Panel(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -471,4 +551,86 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     ),
   ];
+}
+
+
+/// วงกลมรูปผู้ใช้ (ตัวอักษรแรกของชื่อ) บนพื้นไล่สี
+class AccountAvatar extends StatelessWidget {
+  const AccountAvatar({super.key, required this.name, this.size = 52});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .22),
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white.withValues(alpha: .6), width: 2),
+    ),
+    alignment: Alignment.center,
+    child: name.isEmpty
+        ? Icon(Icons.person_rounded, color: Colors.white, size: size * .54)
+        : Text(
+            name.characters.first.toUpperCase(),
+            style: TextStyle(color: Colors.white, fontSize: size * .42, fontWeight: FontWeight.w900),
+          ),
+  );
+}
+
+/// การ์ดบัญชีบนหน้าตั้งค่า: ยังไม่ล็อกอิน = ปุ่ม "ล็อกอิน" / ล็อกอินแล้ว = ชื่อและอีเมล
+class AccountHeroCard extends StatelessWidget {
+  const AccountHeroCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = AuthScope.of(context);
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        final u = auth.user;
+        String t(String th, String en) => context.l10n.text(th, en);
+        final title = u == null ? t('บัญชี', 'Account') : (u.name.isEmpty ? u.label : u.name);
+        final sub = u != null
+            ? u.label
+            : auth.available
+                ? t('เข้าสู่ระบบเพื่อดูฟาร์มจากนอกบ้านและสำรองข้อมูล', 'Sign in to reach your farm anywhere and back up')
+                : t('ใช้งานโดยไม่เข้าสู่ระบบ', 'Using without an account');
+        return GlowPanel(
+          key: const Key('settings_account'),
+          padding: const EdgeInsets.all(16),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
+          ),
+          child: Row(children: [
+            AccountAvatar(name: u?.name ?? ''),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 2),
+                Text(sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withValues(alpha: .92), fontSize: 13.5)),
+              ]),
+            ),
+            if (u == null && auth.available)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                child: Text(t('ล็อกอิน', 'Sign in'),
+                    style: const TextStyle(color: kLeaf, fontWeight: FontWeight.w900, fontSize: 12.5)),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, color: Colors.white),
+          ]),
+        );
+      },
+    );
+  }
 }

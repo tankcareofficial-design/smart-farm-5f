@@ -17,6 +17,7 @@ import '../devices_v2/devices_tab.dart';
 import '../graphs/graphs_screen.dart';
 import 'settings_screen.dart';
 import 'dashboard_screen.dart';
+import '../core/ui/farm_kit.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key, required this.settingsStore, this.link});
@@ -120,37 +121,18 @@ class _MainScreenState extends State<MainScreen> {
     ];
 
     return Scaffold(
-      body: IndexedStack(index: selectedIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        selectedIndex: selectedIndex,
-        onDestinationSelected: _selectPage,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: l10n.text('หน้าหลัก', 'Home'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.toggle_off_outlined),
-            selectedIcon: const Icon(Icons.toggle_on_rounded),
-            label: l10n.text('อุปกรณ์', 'Devices'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.insights_outlined),
-            selectedIcon: const Icon(Icons.insights_rounded),
-            label: l10n.text('กราฟ', 'Charts'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.videocam_outlined),
-            selectedIcon: const Icon(Icons.videocam_rounded),
-            label: l10n.text('กล้อง', 'Cameras'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings_rounded),
-            label: l10n.text('ตั้งค่า', 'Settings'),
-          ),
+      extendBody: true,
+      backgroundColor: Colors.transparent,
+      body: AppBackground(child: IndexedStack(index: selectedIndex, children: pages)),
+      bottomNavigationBar: FloatingNav(
+        index: selectedIndex,
+        onTap: _selectPage,
+        items: <NavItem>[
+          NavItem(Icons.home_outlined, Icons.home_rounded, l10n.text('หน้าหลัก', 'Home')),
+          NavItem(Icons.toggle_off_outlined, Icons.toggle_on_rounded, l10n.text('อุปกรณ์', 'Devices')),
+          NavItem(Icons.insights_outlined, Icons.insights_rounded, l10n.text('กราฟ', 'Charts')),
+          NavItem(Icons.videocam_outlined, Icons.videocam_rounded, l10n.text('กล้อง', 'Cameras')),
+          NavItem(Icons.tune_outlined, Icons.tune_rounded, l10n.text('ตั้งค่า', 'Settings')),
         ],
       ),
     );

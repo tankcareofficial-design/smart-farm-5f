@@ -137,6 +137,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final farmState = _buildSafeState();
         final health = _buildSafeHealth(farmState);
         return Scaffold(
+          backgroundColor: Colors.transparent,
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: widget.controller.connected

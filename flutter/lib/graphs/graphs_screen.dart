@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../ai/ai_store.dart';
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import '../core/ui/farm_kit.dart';
 import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
 import '../stores/device_store.dart';
@@ -140,6 +141,7 @@ class GraphsScreenState extends State<GraphsScreen> {
       builder: (context, _) {
         final theme = Theme.of(context);
         return Scaffold(
+          backgroundColor: Colors.transparent,
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: () async {
@@ -151,11 +153,11 @@ class GraphsScreenState extends State<GraphsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
                 children: <Widget>[
                   FadeSlideIn(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                      Text(_t('กราฟ', 'Charts'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      Text(_t('ดูย้อนหลังว่าสวนเป็นอย่างไร ใช้น้ำ-ไฟไปเท่าไร', 'How the garden did, and what it used'),
-                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                    ]),
+                    child: PageHeader(
+                      icon: Icons.insights_rounded,
+                      title: _t('กราฟ', 'Charts'),
+                      subtitle: _t('ดูย้อนหลังว่าสวนเป็นอย่างไร ใช้น้ำ-ไฟไปเท่าไร', 'How the garden did, and what it used'),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   SegmentedButton<int>(

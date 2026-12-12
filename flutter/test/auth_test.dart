@@ -58,15 +58,18 @@ void main() {
     await t.pumpWidget(_host(auth));
     await t.enterText(find.byKey(const Key('acct_email')), 'a@b.com');
     await t.enterText(find.byKey(const Key('acct_pass')), 'bad');
+    await t.ensureVisible(find.byKey(const Key('acct_submit')));
     await t.tap(find.byKey(const Key('acct_submit')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('acct_msg')), findsOneWidget);
     expect(auth.user, isNull);
 
     await t.enterText(find.byKey(const Key('acct_pass')), 'good-pass');
+    await t.ensureVisible(find.byKey(const Key('acct_submit')));
     await t.tap(find.byKey(const Key('acct_submit')));
     await t.pumpAndSettle();
     expect(auth.user?.email, 'a@b.com');
+    await t.scrollUntilVisible(find.byKey(const Key('acct_signout')), 300);
     expect(find.byKey(const Key('acct_signout')), findsOneWidget);
 
     await t.tap(find.byKey(const Key('acct_signout')));

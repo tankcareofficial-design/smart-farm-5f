@@ -6,6 +6,7 @@ import '../ai/ai_live_page.dart';
 import '../ai/ai_store.dart';
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import '../core/ui/farm_kit.dart';
 import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
 import '../models/output_device.dart';
@@ -67,6 +68,7 @@ class DevicesTab extends StatelessWidget {
         );
         final running = rows.where((r) => r.on).length;
         return Scaffold(
+          backgroundColor: Colors.transparent,
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: () async {
@@ -78,15 +80,15 @@ class DevicesTab extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
                 children: <Widget>[
                   FadeSlideIn(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                      Text(context.l10n.text('อุปกรณ์', 'Devices'),
-                          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.l10n.text(
-                          'ใช้ ${rows.length} จาก 8 ช่อง · เปิดอยู่ $running',
-                          '${rows.length} of 8 channels used · $running on',
-                        ),
+                    child: PageHeader(
+                      icon: Icons.toggle_on_rounded,
+                      title: context.l10n.text('อุปกรณ์', 'Devices'),
+                      subtitle: context.l10n.text(
+                        'ใช้ ${rows.length} จาก 8 ช่อง · เปิดอยู่ $running',
+                        '${rows.length} of 8 channels used · $running on',
+                      ),
+                    ),
+                  ),
                         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ]),

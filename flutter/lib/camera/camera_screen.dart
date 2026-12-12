@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
+import '../core/ui/farm_kit.dart';
 import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
 
@@ -12,13 +13,16 @@ class CameraScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+          backgroundColor: Colors.transparent,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
           children: <Widget>[
-            Text(context.l10n.text('กล้อง', 'Cameras'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-            Text(context.l10n.text('ดูแปลงจากที่ไหนก็ได้', 'Watch your plots from anywhere'),
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            PageHeader(
+              icon: Icons.videocam_rounded,
+              title: context.l10n.text('กล้อง', 'Cameras'),
+              subtitle: context.l10n.text('ดูแปลงจากที่ไหนก็ได้', 'Watch your plots from anywhere'),
+            ),
             const SizedBox(height: 16),
             FadeSlideIn(
               child: SFCard(
