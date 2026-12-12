@@ -10,6 +10,9 @@ import '../pages/farm_log_page.dart';
 import '../pages/mist_page.dart';
 import '../pages/sensor_lab_page.dart';
 import '../stores/settings_store.dart';
+import '../stores/device_store.dart';
+import '../stores/sensor_store.dart';
+import '../settings_v2/settings_home.dart' show InstallerScreen;
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
 import 'account_screen.dart';
@@ -25,10 +28,20 @@ class SettingsScreen extends StatefulWidget {
     required this.store,
     required this.controller,
     this.link,
+    this.asTab = false,
+    this.devices,
+    this.sensors,
   });
 
   final SettingsStore store;
   final SmartFarmController controller;
+
+  /// เป็นแท็บล่าง: ไม่มีปุ่มย้อนกลับ หัวข้ออยู่ในรายการแบบแท็บอื่น
+  final bool asTab;
+
+  /// มีค่า = แสดงเมนู "สำหรับช่างติดตั้ง"
+  final DeviceStore? devices;
+  final SensorStore? sensors;
 
   /// เปิดจากฟาร์มของฉัน (ผูกกับบัญชี)
   final BoxLink? link;
@@ -57,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Scaffold(
-        appBar: AppBar(
+        appBar: widget.asTab ? null : AppBar(
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -83,6 +96,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
               children: [
+                if (widget.asTab) ...[
+                  Text(
+                    context.l10n.text('ตั้งค่า', 'Settings'),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    context.l10n.text('จัดการสวน กล่องควบคุม Wi-Fi และแอป', 'Manage farm, controller, network and app'),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _SettingsHeader(settings: settings),
                 const SizedBox(height: 20),
                 _SettingsSectionTitle(
@@ -293,6 +319,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : 'English',
                   onTap: () => _selectLanguage(settings.languageCode),
                 ),
+                if (widget.devices != null && widget.sensors != null) ...[
+                  const SizedBox(height: 18),
+                  _SettingsSectionTitle(
+                    title: context.l10n.text('ขั้นสูง', 'Advanced'),
+                    subtitle: context.l10n.text(
+                      'สำหรับคนติดตั้งและตรวจระบบ',
+                      'For installing and checking the system',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SettingsTile(
+                    icon: Icons.build_rounded,
+                    title: context.l10n.text('สำหรับช่างติดตั้ง', 'For installers'),
+                    subtitle: context.l10n.text(
+                      'ช่องรีเลย์ เซ็นเซอร์ คาลิเบรต และ AI คิดสด',
+                      'Relays, sensors, calibration and live AI',
+                    ),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => InstallerScreen(
+                          controller: widget.controller,
+                          devices: widget.devices!,
+                          sensors: widget.sensors!,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 _SettingsSectionTitle(
                   title: context.l10n.text('เกี่ยวกับ', 'About'),

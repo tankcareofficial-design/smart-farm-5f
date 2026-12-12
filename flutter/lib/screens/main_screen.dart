@@ -15,7 +15,7 @@ import '../ai/ai_store.dart';
 import '../camera/camera_screen.dart';
 import '../devices_v2/devices_tab.dart';
 import '../graphs/graphs_screen.dart';
-import '../settings_v2/settings_home.dart';
+import 'settings_screen.dart';
 import 'dashboard_screen.dart';
 
 class MainScreen extends StatefulWidget {
@@ -109,12 +109,13 @@ class _MainScreenState extends State<MainScreen> {
       DevicesTab(store: deviceStore, sensorStore: sensorStore, controller: farmController, ai: aiStore),
       GraphsScreen(key: _graphsKey, controller: farmController, ai: aiStore, store: deviceStore),
       const CameraScreen(),
-      SettingsHome(
-        settings: widget.settingsStore,
+      SettingsScreen(
+        store: widget.settingsStore,
         controller: farmController,
+        link: widget.link,
+        asTab: true,
         devices: deviceStore,
         sensors: sensorStore,
-        link: widget.link,
       ),
     ];
 

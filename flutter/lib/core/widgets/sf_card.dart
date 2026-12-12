@@ -22,20 +22,21 @@ class SFCard extends StatelessWidget {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
+    // การ์ดขาวไร้ขอบแบบหน้าตั้งค่าเดิม (ขอบเขียวเฉพาะตอนเปิดอยู่)
     final Color borderColor = highlighted
         ? colors.primary.withValues(alpha: isDark ? 0.55 : 0.35)
-        : colors.outlineVariant;
+        : Colors.transparent;
 
     final content = AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       padding: padding,
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+        color: colors.surface,
         borderRadius: SFRadius.large,
         border: Border.all(color: borderColor, width: highlighted ? 1.5 : 1),
         boxShadow: [
           BoxShadow(
-            color: colors.shadow.withValues(alpha: isDark ? 0.18 : 0.035),
+            color: colors.shadow.withValues(alpha: isDark ? 0.18 : 0.05),
             blurRadius: 18,
             offset: const Offset(0, 7),
           ),

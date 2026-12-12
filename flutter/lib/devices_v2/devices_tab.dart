@@ -624,7 +624,7 @@ class ModeChoiceTile extends StatelessWidget {
     final (title, sub) = _modeText(context, mode);
     final cs = Theme.of(context).colorScheme;
     return Material(
-      color: selected ? bg : cs.surfaceContainerLow,
+      color: selected ? bg : cs.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         key: Key('mode-${mode.name}'),
