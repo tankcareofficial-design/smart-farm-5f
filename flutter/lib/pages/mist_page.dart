@@ -99,9 +99,9 @@ class _MistPageState extends State<MistPage> {
     _sprayS = _n(s['sprayS'], 45).clamp(10, 90);
     _restS = _n(s['restS'], 300).clamp(60, 900);
     _capS = _n(s['hourCapS'], 600).clamp(60, 1200);
-    final a = _n(s['startHour'], 8).clamp(0, 23);
-    final b = _n(s['endHour'], 18).clamp(1, 24);
-    _hours = RangeValues(a < b ? a : 0, a < b ? b : 24);
+    final a = _n(s['startHour'], 8).clamp(0, 23).toDouble();
+    final b = _n(s['endHour'], 18).clamp(1, 24).toDouble();
+    _hours = RangeValues(a < b ? a : 0.0, a < b ? b : 24.0);
   }
 
   Future<void> _load({bool first = false}) async {
