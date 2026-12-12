@@ -16,6 +16,9 @@
 #include "DataLogger.h"
 #include "MistController.h"
 #include "ExtraSensors.h"
+#include "BrainController.h"
+#include "RelayEventLog.h"
+#include "WeatherService.h"
 #include "ClockService.h"
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
@@ -66,6 +69,14 @@ static void feedCloudReporter() {
                      ExtraSensors::lux(), ExtraSensors::busVolts(), ExtraSensors::waterPercent());
 }
 
+// ใครเป็นคนเปิดช่องนี้ (ใช้บันทึกเหตุการณ์เปิด-ปิด)
+static relayev::Src relaySource(uint8_t ch) {
+  if (BrainController::drives(ch)) return relayev::Src::Ai;
+  if (MistController::drivingChannel() == (int)ch) return relayev::Src::Mist;
+  if (scheduleAutomationEngine.controlledRelayMask() & (1UL << ch)) return relayev::Src::Schedule;
+  return relayev::Src::Manual;
+}
+
 // คำสั่งรีเลย์จากแอปผ่านคลาวด์ ทำที่นี่ (loop) เหมือนคำสั่งในบ้าน ผ่านการตรวจฉุกเฉินเดียวกัน
 static void runCloudCommand() {
   CloudCommand cmd;
@@ -113,6 +124,9 @@ void setup() {
   DataLogger::begin();
   ExtraSensors::begin(preferences);
   MistController::begin(preferences);
+  BrainController::begin(preferences);
+  RelayEventLog::begin(preferences);
+  WeatherService::begin(preferences);
 
   Serial.println();
   Serial.println("Smart Farm+ Controller");
@@ -149,5 +163,13 @@ void loop() {
   runCloudCommand();
   MistController::update(relayManager, automationEngine, stateManager, clockService, eventLog,
                          wifiTransport.emergencyLatched(), scheduleAutomationEngine.controlledRelayMask());
+  BrainController::update(relayManager, automationEngine, stateManager, clockService, eventLog,
+                          wifiTransport.emergencyLatched(), scheduleAutomationEngine.controlledRelayMask(),
+                          MistController::configuredChannel(), WeatherService::rainProb3h());
+  {
+    uint8_t mask = 0;
+    for (size_t i = 0; i < RELAY_COUNT && i < 8; ++i) if (relayManager.get(i)) mask |= (uint8_t)(1U << i);
+    RelayEventLog::update(clockService.epochLocal(), mask, relaySource);
+  }
   delay(2);
 }

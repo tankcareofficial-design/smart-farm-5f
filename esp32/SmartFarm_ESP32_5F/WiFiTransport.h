@@ -93,4 +93,5 @@ class WiFiTransport {
   void handleLogClear();
   void handleMist(bool write);
   void handleSensors(bool calibrate);
+  void handleAi(int mode);
 };

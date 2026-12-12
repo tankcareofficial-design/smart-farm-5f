@@ -1,5 +1,6 @@
 #include "MistController.h"
 #include "ExtraSensors.h"
+#include "WeatherService.h"
 
 namespace {
 Preferences *g_prefs = nullptr;
@@ -59,7 +60,7 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
   in.hum = state.hasHumidity() ? state.humidity() : NAN;
   const ClockSnapshot snap = clock.snapshot();
   in.hour = (snap.available && snap.valid) ? snap.hour : -1;
-  in.rainSoon = false;  // ต่อพยากรณ์ฝน (Open-Meteo) ในขั้นถัดไป
+  in.rainSoon = WeatherService::rainProb3h() >= 60;  // พยากรณ์ Open-Meteo (−1 = ไม่มี → ไม่ล็อก)
   in.emergency = emergency;
   in.manualOverride = automation.isManualOverrideActive(ch);
   in.channelBusy = (scheduleMask & (1UL << ch)) != 0;
@@ -129,5 +130,8 @@ bool applyConfig(JsonObjectConst in, String &error) {
   save();
   return true;
 }
+
+int drivingChannel() { return g_driving ? (int)g_cfg.channel : -1; }
+int configuredChannel() { return g_cfg.enabled ? (int)g_cfg.channel : -1; }
 
 }  // namespace MistController

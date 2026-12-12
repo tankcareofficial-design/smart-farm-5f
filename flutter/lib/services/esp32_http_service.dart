@@ -132,6 +132,25 @@ class Esp32HttpService {
     int length = 12000,
   }) => _getJson('/api/v3/log/chunk?file=$file&offset=$offset&len=$length');
 
+  // สมอง AI ในกล่อง: สิ่งที่กำลังคิด, ตั้งค่าแปลง, เหตุการณ์เปิด-ปิด, ข้อมูลช่อง, ตำแหน่งพยากรณ์
+  Future<Map<String, dynamic>> getAi() => _getJson('/api/v3/ai');
+
+  Future<Map<String, dynamic>> setAiPlot(Map<String, dynamic> plot) =>
+      _postJson('/api/v3/ai/plot', plot);
+
+  Future<Map<String, dynamic>> getRelayEvents({int count = 60}) =>
+      _getJson('/api/v3/events?n=$count');
+
+  Future<Map<String, dynamic>> setChannelInfo({
+    required int channel,
+    double? flowLpm,
+    double? watts,
+  }) => _postJson('/api/v3/channels', <String, dynamic>{
+    'ch': channel,
+    if (flowLpm != null) 'flowLpm': flowLpm,
+    if (watts != null) 'watts': watts,
+  });
+
   // เซ็นเซอร์เสริม (ดิน/ระดับน้ำ/แสง/แรงดัน) และคาลิเบรต what = soil_dry|soil_wet|tank_empty|tank_full
   Future<Map<String, dynamic>> getSensors() => _getJson('/api/v3/sensors');
 

@@ -2,6 +2,9 @@
 #include "DataLogger.h"
 #include "MistController.h"
 #include "ExtraSensors.h"
+#include "BrainController.h"
+#include "RelayEventLog.h"
+#include "WeatherService.h"
 #include "CloudReporter.h"
 #include "Config.h"
 #include "Protocol.h"
@@ -97,6 +100,11 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
   _server.on("/api/v3/log/chunk", HTTP_GET, [this]() { handleLogChunk(); });
   _server.on("/api/v3/log/clear", HTTP_POST, [this]() { handleLogClear(); });
+  _server.on("/api/v3/ai", HTTP_GET, [this]() { handleAi(0); });
+  _server.on("/api/v3/ai/plot", HTTP_POST, [this]() { handleAi(1); });
+  _server.on("/api/v3/events", HTTP_GET, [this]() { handleAi(2); });
+  _server.on("/api/v3/channels", HTTP_POST, [this]() { handleAi(3); });
+  _server.on("/api/v3/weather", HTTP_POST, [this]() { handleAi(4); });
   _server.on("/api/v3/sensors", HTTP_GET, [this]() { handleSensors(false); });
   _server.on("/api/v3/sensors/cal", HTTP_POST, [this]() { handleSensors(true); });
   _server.on("/api/v3/mist", HTTP_GET, [this]() { handleMist(false); });
@@ -748,6 +756,37 @@ void WiFiTransport::handleLogClear() {
   JsonDocument response;
   response["ok"] = ok;
   sendJson(ok ? 200 : 500, response);
+}
+
+// ---- สมอง AI / เหตุการณ์เปิด-ปิด / ข้อมูลช่อง / ตำแหน่งพยากรณ์ ----
+// mode 0 = GET ai, 1 = POST plot, 2 = GET events, 3 = POST channel, 4 = POST weather location
+void WiFiTransport::handleAi(int mode) {
+  String err;
+  if (mode == 1 || mode == 3 || mode == 4) {
+    JsonDocument request;
+    if (deserializeJson(request, _server.arg("plain"))) { sendError(400, "invalid_json", "Invalid JSON."); return; }
+    JsonObjectConst in = request.as<JsonObjectConst>();
+    bool ok = true;
+    if (mode == 1) ok = BrainController::applyPlot(in, err);
+    if (mode == 3) {
+      const int ch = in["ch"] | 0;
+      ok = ch >= 1 && ch <= 8 && RelayEventLog::setChannel((uint8_t)(ch - 1), in["flowLpm"] | -1.0f, in["watts"] | -1.0f, err);
+      if (!ok && err.isEmpty()) err = "bad_channel";
+    }
+    if (mode == 4) ok = WeatherService::setLocation(in["lat"] | 999.0f, in["lon"] | 999.0f, err);
+    if (!ok) { sendError(400, err.c_str(), err); return; }
+  }
+  JsonDocument response;
+  JsonObject out = response.to<JsonObject>();
+  if (mode == 2 || mode == 3) {
+    const int n = _server.hasArg("n") ? _server.arg("n").toInt() : 60;
+    RelayEventLog::writeJson(out, (uint16_t)(n < 1 ? 1 : (n > 200 ? 200 : n)));
+  } else {
+    BrainController::writeJson(out);
+    WeatherService::writeJson(out["weather"].to<JsonObject>());
+    MistController::writeStatus(out["mist"].to<JsonObject>());
+  }
+  sendJson(200, response);
 }
 
 // ---- เซ็นเซอร์เสริม + คาลิเบรต ----

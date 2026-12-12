@@ -19,4 +19,7 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
 void writeStatus(JsonObject out);
 // รับ JSON ที่ส่งมาแค่ฟิลด์ที่เปลี่ยน คืน false ถ้า JSON ผิด
 bool applyConfig(JsonObjectConst in, String &error);
+// ช่องที่โหมดพ่นหมอกกำลังเปิดอยู่ (-1 = ไม่ได้เปิด) และช่องที่ตั้งไว้ (-1 = ปิดโหมด)
+int drivingChannel();
+int configuredChannel();
 }  // namespace MistController

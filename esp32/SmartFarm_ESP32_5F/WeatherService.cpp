@@ -1,0 +1,109 @@
+#include "WeatherService.h"
+
+#include <HTTPClient.h>
+#include <NetworkClientSecure.h>
+#include <WiFi.h>
+
+extern const uint8_t rootca_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
+extern const uint8_t rootca_crt_bundle_end[] asm("_binary_x509_crt_bundle_end");
+
+namespace {
+Preferences *g_prefs = nullptr;
+volatile float g_lat = 12.24f, g_lon = 102.51f;  // ค่าเริ่มต้น: ตราด
+volatile int g_rain = -1;
+volatile int g_hourly[3] = {-1, -1, -1};
+volatile uint32_t g_okMs = 0;
+volatile bool g_have = false;
+volatile bool g_refresh = true;
+char g_err[48] = "not_started";
+constexpr uint32_t kEveryMs = 30UL * 60UL * 1000UL;
+constexpr uint32_t kStaleMs = 2UL * 60UL * 60UL * 1000UL;
+
+bool fetchOnce() {
+  char url[200];
+  snprintf(url, sizeof(url),
+           "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f"
+           "&hourly=precipitation_probability&forecast_hours=3&timezone=auto",
+           (double)g_lat, (double)g_lon);
+  NetworkClientSecure client;
+  client.setCACertBundle(rootca_crt_bundle_start, rootca_crt_bundle_end - rootca_crt_bundle_start);
+  client.setTimeout(10);
+  HTTPClient http;
+  http.setTimeout(10000);
+  http.setUserAgent("SmartFarm-Weather");
+  if (!http.begin(client, url)) { snprintf(g_err, sizeof(g_err), "begin_failed"); return false; }
+  const int code = http.GET();
+  if (code != 200) { snprintf(g_err, sizeof(g_err), "http_%d", code); http.end(); return false; }
+  const String body = http.getString();
+  http.end();
+  JsonDocument filter;
+  filter["hourly"]["precipitation_probability"] = true;
+  JsonDocument doc;
+  if (deserializeJson(doc, body, DeserializationOption::Filter(filter))) {
+    snprintf(g_err, sizeof(g_err), "json_invalid"); return false;
+  }
+  JsonArrayConst arr = doc["hourly"]["precipitation_probability"].as<JsonArrayConst>();
+  if (arr.isNull() || arr.size() == 0) { snprintf(g_err, sizeof(g_err), "no_data"); return false; }
+  int mx = -1;
+  for (size_t i = 0; i < 3; i++) {
+    const int v = i < arr.size() && !arr[i].isNull() ? arr[i].as<int>() : -1;
+    g_hourly[i] = v;
+    if (v > mx) mx = v;
+  }
+  g_rain = mx;
+  g_okMs = millis();
+  g_have = true;
+  g_err[0] = '\0';
+  return true;
+}
+
+void worker(void *) {
+  uint32_t lastTry = 0;
+  for (;;) {
+    const bool due = g_refresh || !g_have || millis() - lastTry >= kEveryMs;
+    if (due && WiFi.status() == WL_CONNECTED) {
+      g_refresh = false;
+      lastTry = millis();
+      if (!fetchOnce()) lastTry = millis() - kEveryMs + 5UL * 60UL * 1000UL;  // พลาด: ลองใหม่ใน 5 นาที
+    }
+    vTaskDelay(pdMS_TO_TICKS(5000));
+  }
+}
+}  // namespace
+
+namespace WeatherService {
+
+void begin(Preferences &prefs) {
+  g_prefs = &prefs;
+  g_lat = prefs.getFloat("wx_lat", 12.24f);
+  g_lon = prefs.getFloat("wx_lon", 102.51f);
+  xTaskCreate(worker, "weather", 10240, nullptr, 1, nullptr);
+}
+
+int rainProb3h() {
+  if (!g_have || millis() - g_okMs > kStaleMs) return -1;
+  return g_rain;
+}
+
+void writeJson(JsonObject out) {
+  out["source"] = "Open-Meteo";
+  out["lat"] = (float)g_lat;
+  out["lon"] = (float)g_lon;
+  out["rainProb3h"] = rainProb3h();
+  JsonArray h = out["hourly"].to<JsonArray>();
+  for (int i = 0; i < 3; i++) h.add((int)g_hourly[i]);
+  out["ageSec"] = g_have ? (millis() - g_okMs) / 1000U : 0;
+  out["error"] = g_err;
+}
+
+bool setLocation(float lat, float lon, String &error) {
+  if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) { error = "bad_location"; return false; }
+  g_lat = lat; g_lon = lon;
+  if (g_prefs) { g_prefs->putFloat("wx_lat", lat); g_prefs->putFloat("wx_lon", lon); }
+  g_refresh = true;
+  return true;
+}
+
+void requestRefresh() { g_refresh = true; }
+
+}  // namespace WeatherService

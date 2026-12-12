@@ -18,7 +18,9 @@ import '../home/farm_status_text.dart';
 import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
 import '../widgets/dashboard/dashboard_data_widgets.dart';
-import '../models/output_device.dart';
+import '../ai/ai_home_card.dart';
+import '../ai/ai_live_page.dart';
+import '../services/esp32_http_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -47,6 +49,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   FarmState _lastGoodState = FarmState.empty;
   Object? _lastBuildError;
   Map<String, dynamic>? _mist;
+  Map<String, dynamic>? _ai;
+  bool _aiAvailable = true;
   Timer? _mistTimer;
 
   @override
@@ -63,15 +67,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  // อ่านสถานะพ่นหมอกเฉพาะเมื่อมีอุปกรณ์พ่นหมอก (ไม่ยิงคำขอเปล่า)
+  // ถามสมอง AI ในกล่อง (รวมสถานะพ่นหมอกมาด้วย) ทุก 10 วินาที
   Future<void> _refreshMist() async {
-    final hasMister = widget.store.outputs.any((d) => d.type == OutputDeviceType.fogger);
-    if (!hasMister || !widget.controller.connected) return;
+    if (!widget.controller.connected) return;
     try {
-      final m = await widget.controller.http.getMist();
-      if (mounted) setState(() => _mist = m);
+      final ai = await widget.controller.http.getAi();
+      if (!mounted) return;
+      setState(() {
+        _ai = ai;
+        _aiAvailable = true;
+        _mist = ai['mist'] is Map ? (ai['mist'] as Map).cast<String, dynamic>() : null;
+      });
+    } on Esp32HttpException catch (e) {
+      if (mounted && e.statusCode == 404) setState(() => _aiAvailable = false);
     } catch (_) {
-      // เฟิร์มแวร์เก่าหรือเน็ตสะดุด: แสดงแบบไม่มีสถานะพ่นหมอก
+      // เน็ตสะดุด: ใช้ค่าล่าสุด
     }
   }
 
@@ -234,6 +244,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     );
                   }),
+                  const SizedBox(height: 12),
+                  FadeSlideIn(
+                    delayMs: 90,
+                    child: AiHomeCard(
+                      ai: _ai,
+                      available: _aiAvailable,
+                      onOpen: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(builder: (_) => AiLivePage(controller: widget.controller)),
+                      ),
+                    ),
+                  ),
                   FadeSlideIn(
                     delayMs: 120,
                     child: SFSectionTitle(
