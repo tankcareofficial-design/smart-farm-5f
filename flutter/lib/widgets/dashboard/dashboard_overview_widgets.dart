@@ -15,11 +15,23 @@ class DashboardHeroCard extends StatelessWidget {
     required this.state,
     this.health,
     this.controllerName = 'กล่องควบคุมฟาร์ม',
+    this.statusLine,
+    this.statusDetail,
+    this.temperature,
+    this.humidity,
+    this.soil,
   });
 
   final FarmState state;
   final FarmHealthResult? health;
   final String controllerName;
+
+  /// ประโยคสถานะภาษาคนทั่วไป (null = ใช้ข้อความเดิม)
+  final String? statusLine;
+  final String? statusDetail;
+  final double? temperature;
+  final double? humidity;
+  final double? soil;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +138,55 @@ class DashboardHeroCard extends StatelessWidget {
               _StatusPill(connected: state.connected),
             ],
           ),
+          if (statusLine != null) ...<Widget>[
+            const SizedBox(height: 14),
+            Text(
+              statusLine!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            if (statusDetail != null)
+              Text(
+                statusDetail!,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .85),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+          ],
           const SizedBox(height: 16),
+          if (statusLine != null)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                _CompactMetric(
+                  icon: Icons.power_rounded,
+                  value: '${state.activeDevices}/${state.totalDevices}',
+                  label: context.l10n.text('อุปกรณ์ทำงาน', 'Devices on'),
+                ),
+                _CompactMetric(
+                  icon: Icons.thermostat_rounded,
+                  value: temperature == null ? '--' : '${temperature!.toStringAsFixed(1)} °C',
+                  label: context.l10n.text('อุณหภูมิ', 'Temperature'),
+                ),
+                _CompactMetric(
+                  icon: Icons.water_drop_outlined,
+                  value: humidity == null ? '--' : '${humidity!.round()} %',
+                  label: context.l10n.text('ความชื้นอากาศ', 'Air humidity'),
+                ),
+                _CompactMetric(
+                  icon: Icons.grass_rounded,
+                  value: soil == null ? '--' : '${soil!.round()} %',
+                  label: context.l10n.text('ความชื้นดิน', 'Soil moisture'),
+                ),
+              ],
+            )
+          else
           Wrap(
             spacing: 8,
             runSpacing: 8,

@@ -143,10 +143,43 @@ class DashboardDevicePreview extends StatelessWidget {
     super.key,
     required this.store,
     required this.controller,
+    this.onAdd,
   });
 
   final DeviceStore store;
   final SmartFarmController controller;
+
+  /// มีค่า = แสดงแถว "เพิ่มอุปกรณ์" ท้ายรายการ
+  final VoidCallback? onAdd;
+
+  Widget _addRow(BuildContext context) => InkWell(
+    key: const Key('home-add-device'),
+    onTap: onAdd,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: SFRadius.medium,
+            ),
+            child: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              context.l10n.text('เพิ่มอุปกรณ์', 'Add device'),
+              style: SFTextStyles.title.copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -165,7 +198,9 @@ class DashboardDevicePreview extends StatelessWidget {
           relayCount: relayCount,
         ),
         const SizedBox(height: 10),
-        if (devices.isEmpty)
+        if (devices.isEmpty && onAdd != null)
+          SFCard(padding: EdgeInsets.zero, child: _addRow(context))
+        else if (devices.isEmpty)
           SFCard(
             child: Column(
               children: <Widget>[
@@ -208,7 +243,10 @@ class DashboardDevicePreview extends StatelessWidget {
                       store: store,
                       controller: controller,
                     ),
-                    if (index != devices.length - 1) const Divider(height: 1),
+                    if (index != devices.length - 1 || onAdd != null)
+                      const Divider(height: 1),
+                    if (index == devices.length - 1 && onAdd != null)
+                      _addRow(context),
                   ],
                 );
               }),
@@ -744,7 +782,17 @@ class _DeviceRow extends StatelessWidget {
       return context.l10n.text('กำลังทำงาน', 'Running');
     }
     if (!device.requestedOn) {
-      return '${context.l10n.text('ช่อง', 'Channel')} ${device.channel} • ${device.modeName}';
+      return switch (device.mode) {
+        OutputControlMode.schedule => context.l10n.text(
+          'ทำงานเอง ${device.schedule.startLabel}–${device.schedule.endLabel}',
+          'Auto ${device.schedule.startLabel}–${device.schedule.endLabel}',
+        ),
+        OutputControlMode.automatic => context.l10n.text('ทำงานเองตามเซ็นเซอร์', 'Auto by sensor'),
+        OutputControlMode.manual => context.l10n.text(
+          'ปิดอยู่ · ช่อง ${device.channel + 1}',
+          'Off · channel ${device.channel + 1}',
+        ),
+      };
     }
     if (device.remainingSeconds > 0) {
       final minutes = (device.remainingSeconds / 60).ceil();

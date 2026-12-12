@@ -15,7 +15,9 @@ import '../widgets/dashboard/dashboard_overview_widgets.dart';
 import '../widgets/dashboard/live_datetime_header.dart';
 import '../home/add_device_sheet.dart';
 import '../home/farm_status_text.dart';
-import '../home/home_widgets.dart';
+import '../core/widgets/sf_card.dart';
+import '../core/widgets/sf_motion.dart';
+import '../widgets/dashboard/dashboard_data_widgets.dart';
 import '../models/output_device.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -44,7 +46,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Listenable _dashboardListenable;
   FarmState _lastGoodState = FarmState.empty;
   Object? _lastBuildError;
-  final Set<String> _busy = <String>{};
   Map<String, dynamic>? _mist;
   Timer? _mistTimer;
 
@@ -71,39 +72,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) setState(() => _mist = m);
     } catch (_) {
       // เฟิร์มแวร์เก่าหรือเน็ตสะดุด: แสดงแบบไม่มีสถานะพ่นหมอก
-    }
-  }
-
-  String? _autoLabel(BuildContext context, OutputDevice d) {
-    if (d.type == OutputDeviceType.fogger && _mist?['enabled'] == true && _mist?['channel'] == d.channel + 1) {
-      return _mist?['spraying'] == true
-          ? context.l10n.text('กำลังพ่นเอง', 'Misting automatically')
-          : context.l10n.text('พ่นเองเมื่อร้อน', 'Mists when hot');
-    }
-    return switch (d.mode) {
-      OutputControlMode.schedule => context.l10n.text(
-        'ทำงานเอง ${d.schedule.startLabel}–${d.schedule.endLabel}',
-        'Auto ${d.schedule.startLabel}–${d.schedule.endLabel}',
-      ),
-      OutputControlMode.automatic => context.l10n.text('ทำงานเองตามเซ็นเซอร์', 'Auto by sensor'),
-      OutputControlMode.manual => null,
-    };
-  }
-
-  Future<void> _toggle(BuildContext context, OutputDevice d) async {
-    setState(() => _busy.add(d.id));
-    final ok = await widget.store.setOutputState(d.id, !d.isOn);
-    if (!mounted) return;
-    setState(() => _busy.remove(d.id));
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.store.lastCommandError ??
-                context.l10n.text('สั่งไม่สำเร็จ ลองอีกครั้ง', 'Command failed. Try again.'),
-          ),
-        ),
-      );
     }
   }
 
@@ -214,7 +182,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
                 children: <Widget>[
-                  const LiveDateTimeHeader(),
+                  const FadeSlideIn(child: LiveDateTimeHeader()),
                   const SizedBox(height: 14),
                   if (_lastBuildError != null) ...<Widget>[
                     Card(
@@ -242,134 +210,135 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     EmergencyBanner(onRelease: () => _handleEmergency(context)),
                     const SizedBox(height: 12),
                   ],
-                  HomeStatusCard(
-                    status: farmStatusText(
+                  Builder(builder: (context) {
+                    final st = farmStatusText(
                       thai: Localizations.localeOf(context).languageCode == 'th',
                       connected: widget.controller.connected,
                       emergency: farmState.emergencyActive,
                       temperature: widget.controller.temperature,
                       humidity: widget.controller.humidity,
-                      runningNames: widget.store.outputs
-                          .where((d) => d.isOn)
-                          .map((d) => d.name)
-                          .toList(),
+                      runningNames: widget.store.outputs.where((d) => d.isOn).map((d) => d.name).toList(),
                       mistSpraying: _mist?['spraying'] == true,
-                    ),
-                    chips: <Widget>[
-                      if (widget.controller.temperature != null)
-                        HomeValueChip(
-                          icon: Icons.thermostat_rounded,
-                          label: '${widget.controller.temperature!.toStringAsFixed(1)} °C',
-                        ),
-                      if (widget.controller.humidity != null)
-                        HomeValueChip(
-                          icon: Icons.water_drop_outlined,
-                          label: context.l10n.text(
-                            'ชื้น ${widget.controller.humidity!.round()}%',
-                            'Humidity ${widget.controller.humidity!.round()}%',
-                          ),
-                        ),
-                      if (widget.controller.soilMoisture != null)
-                        HomeValueChip(
-                          icon: Icons.grass_rounded,
-                          label: context.l10n.text(
-                            'ดิน ${widget.controller.soilMoisture!.round()}%',
-                            'Soil ${widget.controller.soilMoisture!.round()}%',
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    context.l10n.text('อุปกรณ์', 'Devices'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+                    );
+                    return FadeSlideIn(
+                      delayMs: 40,
+                      child: DashboardHeroCard(
+                        state: farmState,
+                        health: health,
+                        controllerName: widget.settingsStore?.settings.controllerName ?? farmState.identity.displayName,
+                        statusLine: st.headline,
+                        statusDetail: st.detail,
+                        temperature: widget.controller.temperature,
+                        humidity: widget.controller.humidity,
+                        soil: widget.controller.soilMoisture,
+                      ),
+                    );
+                  }),
+                  FadeSlideIn(
+                    delayMs: 120,
+                    child: SFSectionTitle(
+                      context.l10n.text('อุปกรณ์', 'Devices'),
+                      action: context.l10n.text('ตั้งค่าอุปกรณ์', 'Manage'),
+                      onAction: () => widget.onNavigate(1),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.15,
-                    children: <Widget>[
-                      for (final d in widget.store.outputs)
-                        HomeDeviceTile(
-                          key: ValueKey('home-device-${d.id}'),
-                          device: d,
-                          autoLabel: _autoLabel(context, d),
-                          busy: _busy.contains(d.id),
-                          onTap: () => _toggle(context, d),
-                          onLongPress: () => widget.onNavigate(1),
-                        ),
-                      HomeAddTile(onTap: () => _openAddDevice(context)),
-                    ],
+                  FadeSlideIn(
+                    delayMs: 160,
+                    child: DashboardDevicePreview(
+                      store: widget.store,
+                      controller: widget.controller,
+                      onAdd: () => _openAddDevice(context),
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 54,
-                    child: OutlinedButton.icon(
-                      key: const Key('home-emergency'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                        side: BorderSide(color: Theme.of(context).colorScheme.error, width: 1.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                      ),
-                      onPressed: () => _handleEmergency(context),
-                      icon: const Icon(Icons.power_settings_new_rounded),
-                      label: Text(
-                        farmState.emergencyActive
-                            ? context.l10n.text('ปลดล็อกหยุดฉุกเฉิน', 'Release emergency stop')
-                            : context.l10n.text('หยุดทุกอย่างทันที', 'Stop everything now'),
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                      ),
+                  FadeSlideIn(
+                    delayMs: 220,
+                    child: SFSectionTitle(
+                      context.l10n.text('สภาพแวดล้อม', 'Environment'),
+                      action: context.l10n.text('ดูทั้งหมด', 'View all'),
+                      onAction: () => widget.onNavigate(2),
+                    ),
+                  ),
+                  FadeSlideIn(
+                    delayMs: 260,
+                    child: DashboardSensorGrid(
+                      store: widget.sensorStore,
+                      state: farmState,
+                      onAdd: () => widget.onNavigate(2),
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Card(
-                    child: ExpansionTile(
-                      key: const Key('home-more-tools'),
-                      leading: const Icon(Icons.more_horiz_rounded),
-                      title: Text(context.l10n.text('เครื่องมือเพิ่มเติม', 'More tools')),
-                      subtitle: Text(context.l10n.text(
-                        'ชุดค่าปลูกผัก โซนให้น้ำ และประวัติแจ้งเตือน',
-                        'Crop presets, watering zones and alert history',
-                      )),
-                      children: <Widget>[
-                        ListTile(
-                          key: const Key('open-crop-presets'),
-                          leading: const Icon(Icons.eco_rounded),
-                          title: Text(context.l10n.text('ชุดค่าแนะนำสำหรับปลูกผัก', 'Crop growing recommendations')),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(builder: (_) => const CropProfilesScreen()),
-                          ),
+                  FadeSlideIn(
+                    delayMs: 300,
+                    child: SizedBox(
+                      height: 54,
+                      child: OutlinedButton.icon(
+                        key: const Key('home-emergency'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                          side: BorderSide(color: Theme.of(context).colorScheme.error.withValues(alpha: .6)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
-                        ListTile(
-                          key: const Key('open-irrigation-zones'),
-                          leading: const Icon(Icons.account_tree_outlined),
-                          title: Text(context.l10n.text('ออกแบบโซนให้น้ำ', 'Plan watering zones')),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) => IrrigationZonesScreen(
-                                existingDeviceChannels:
-                                    widget.store.outputs.map((device) => device.channel).toSet(),
+                        onPressed: () => _handleEmergency(context),
+                        icon: const Icon(Icons.power_settings_new_rounded),
+                        label: Text(
+                          farmState.emergencyActive
+                              ? context.l10n.text('ปลดล็อกหยุดฉุกเฉิน', 'Release emergency stop')
+                              : context.l10n.text('หยุดทุกอย่างทันที', 'Stop everything now'),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FadeSlideIn(
+                    delayMs: 340,
+                    child: SFCard(
+                      padding: EdgeInsets.zero,
+                      child: Theme(
+                        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          key: const Key('home-more-tools'),
+                          leading: const Icon(Icons.widgets_outlined),
+                          title: Text(context.l10n.text('เครื่องมือเพิ่มเติม', 'More tools'),
+                              style: const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text(context.l10n.text(
+                            'ความพร้อมระบบ ชุดค่าปลูกผัก โซนให้น้ำ แจ้งเตือน',
+                            'System readiness, crop presets, zones, alerts',
+                          )),
+                          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          children: <Widget>[
+                            FarmHealthCard(result: health),
+                            const SizedBox(height: 8),
+                            ListTile(
+                              key: const Key('open-crop-presets'),
+                              leading: const Icon(Icons.eco_rounded),
+                              title: Text(context.l10n.text('ชุดค่าแนะนำสำหรับปลูกผัก', 'Crop growing recommendations')),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(builder: (_) => const CropProfilesScreen()),
                               ),
                             ),
-                          ),
+                            ListTile(
+                              key: const Key('open-irrigation-zones'),
+                              leading: const Icon(Icons.account_tree_outlined),
+                              title: Text(context.l10n.text('ออกแบบโซนให้น้ำ', 'Plan watering zones')),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => IrrigationZonesScreen(
+                                    existingDeviceChannels: widget.store.outputs.map((d) => d.channel).toSet(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DashboardAlertCard(
+                              alerts: health.alerts,
+                              status: farmState.controllerStatus,
+                              events: farmState.events,
+                            ),
+                          ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                          child: DashboardAlertCard(
-                            alerts: health.alerts,
-                            status: farmState.controllerStatus,
-                            events: farmState.events,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
