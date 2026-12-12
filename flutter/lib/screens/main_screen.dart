@@ -13,7 +13,8 @@ import '../stores/settings_store.dart';
 import '../stores/sensor_store.dart';
 import '../ai/ai_store.dart';
 import '../camera/camera_screen.dart';
-import '../plots/plots_screen.dart';
+import '../devices_v2/devices_tab.dart';
+import '../graphs/graphs_screen.dart';
 import '../settings_v2/settings_home.dart';
 import 'dashboard_screen.dart';
 
@@ -36,6 +37,7 @@ class _MainScreenState extends State<MainScreen> {
   late final DeviceStore deviceStore;
   late final AiStore aiStore;
   final SensorStore sensorStore = SensorStore();
+  final GlobalKey<GraphsScreenState> _graphsKey = GlobalKey<GraphsScreenState>();
 
   @override
   void initState() {
@@ -89,6 +91,7 @@ class _MainScreenState extends State<MainScreen> {
   void _selectPage(int index) {
     setState(() => selectedIndex = index);
     if (index == 1) unawaited(aiStore.refresh());
+    if (index == 2) _graphsKey.currentState?.onShown();
   }
 
   @override
@@ -103,7 +106,8 @@ class _MainScreenState extends State<MainScreen> {
         settingsStore: widget.settingsStore,
         aiStore: aiStore,
       ),
-      PlotsScreen(ai: aiStore, store: deviceStore, controller: farmController),
+      DevicesTab(store: deviceStore, sensorStore: sensorStore, controller: farmController, ai: aiStore),
+      GraphsScreen(key: _graphsKey, controller: farmController, ai: aiStore, store: deviceStore),
       const CameraScreen(),
       SettingsHome(
         settings: widget.settingsStore,
@@ -117,6 +121,7 @@ class _MainScreenState extends State<MainScreen> {
     return Scaffold(
       body: IndexedStack(index: selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: selectedIndex,
         onDestinationSelected: _selectPage,
         destinations: [
@@ -126,9 +131,14 @@ class _MainScreenState extends State<MainScreen> {
             label: l10n.text('หน้าหลัก', 'Home'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.spa_outlined),
-            selectedIcon: const Icon(Icons.spa_rounded),
-            label: l10n.text('แปลงปลูก', 'Plots'),
+            icon: const Icon(Icons.toggle_off_outlined),
+            selectedIcon: const Icon(Icons.toggle_on_rounded),
+            label: l10n.text('อุปกรณ์', 'Devices'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.insights_outlined),
+            selectedIcon: const Icon(Icons.insights_rounded),
+            label: l10n.text('กราฟ', 'Charts'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.videocam_outlined),

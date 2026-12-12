@@ -137,7 +137,7 @@ class _AddDeviceSheetState extends State<AddDeviceSheet> {
   }
 
   void _pickType(DeviceTypePreset p) {
-    final free = List<int>.generate(8, (i) => i).where((c) => !widget.store.isChannelUsed(c));
+    final free = List<int>.generate(8, (i) => i + 1).where((c) => !widget.store.isChannelUsed(c));
     setState(() {
       _preset = p;
       _channel = free.isEmpty ? null : free.first;
@@ -165,7 +165,7 @@ class _AddDeviceSheetState extends State<AddDeviceSheet> {
       ok = await widget.store.addOutput(device);
       if (ok && p.usesMistRules) {
         // เปิด/ปิดกฎพ่นหมอกในกล่องให้ตรงกับที่เลือก
-        await widget.controller.http.setMist(<String, dynamic>{'enabled': automatic, 'channel': ch + 1});
+        await widget.controller.http.setMist(<String, dynamic>{'enabled': automatic, 'channel': ch});
       }
     } catch (_) {
       ok = false;
@@ -286,14 +286,15 @@ class _AddDeviceSheetState extends State<AddDeviceSheet> {
           spacing: 10,
           runSpacing: 10,
           children: List<Widget>.generate(8, (i) {
-            final used = widget.store.isChannelUsed(i);
+            final c = i + 1; // ช่องในแอปและบนบอร์ดนับ 1–8
+            final used = widget.store.isChannelUsed(c);
             return ChoiceChip(
               label: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Text('${i + 1}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ),
-              selected: _channel == i,
-              onSelected: used ? null : (_) => setState(() => _channel = i),
+              selected: _channel == c,
+              onSelected: used ? null : (_) => setState(() => _channel = c),
               tooltip: used ? _t('ช่องนี้ใช้อยู่แล้ว', 'Already in use') : null,
             );
           }),

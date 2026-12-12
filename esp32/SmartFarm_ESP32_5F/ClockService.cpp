@@ -1,4 +1,6 @@
 #include "ClockService.h"
+#include <WiFi.h>
+#include <time.h>
 
 uint8_t ClockService::bcdToDec(uint8_t v) { return (v >> 4) * 10 + (v & 0x0F); }
 uint8_t ClockService::decToBcd(uint8_t v) { return ((v / 10) << 4) | (v % 10); }
@@ -28,7 +30,39 @@ bool ClockService::begin(TwoWire &wire) {
 void ClockService::update() {
   if (millis() - _lastReadMs < 500) return;
   _lastReadMs = millis();
-  readRtc();
+  // เวลาจากอินเทอร์เน็ต (NTP): เริ่มครั้งเดียวเมื่อต่อ Wi-Fi บ้านได้ ใช้แทนเมื่อไม่มี/ไม่ได้ตั้งนาฬิกา DS3231
+  if (!_ntpStarted && WiFi.status() == WL_CONNECTED) {
+    configTzTime("ICT-7", "pool.ntp.org", "time.google.com", "time.cloudflare.com");
+    _ntpStarted = true;
+  }
+  if (readRtc()) return;
+  applyNtpFallback();
+}
+
+bool ClockService::applyNtpFallback() {
+  const time_t now = time(nullptr);
+  if (now < 1735689600) return false;  // ยังไม่ได้เวลาจากเน็ต (ก่อน 2025-01-01)
+  struct tm t;
+  localtime_r(&now, &t);
+  const uint8_t dow = t.tm_wday == 0 ? 7 : (uint8_t)t.tm_wday;  // 1=จันทร์ ... 7=อาทิตย์
+  // มีชิป RTC แต่เวลาหาย: เขียนเวลาจากเน็ตลงชิปครั้งเดียว ครั้งหน้าบูตจะใช้ชิปได้แม้ไม่มีเน็ต
+  if (_snapshot.available && !_rtcFixTried) {
+    _rtcFixTried = true;
+    if (setLocalTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, dow, t.tm_hour, t.tm_min, t.tm_sec)) return true;
+  }
+  _snapshot.year = t.tm_year + 1900;
+  _snapshot.month = t.tm_mon + 1;
+  _snapshot.day = t.tm_mday;
+  _snapshot.dayOfWeek = dow;
+  _snapshot.hour = t.tm_hour;
+  _snapshot.minute = t.tm_min;
+  _snapshot.second = t.tm_sec;
+  _snapshot.valid = true;
+  _snapshot.synchronized = true;
+  _snapshot.lostPower = false;
+  _snapshot.errorCode = "none";
+  _snapshot.quality = "ntp";
+  return true;
 }
 
 void ClockService::updateQuality() {

@@ -18,7 +18,7 @@ class UsageScreen extends StatelessWidget {
 
   String _name(BuildContext context, int ch) {
     for (final d in store.outputs) {
-      if (d.channel == ch - 1) return d.name;
+      if (d.channel == ch) return d.name;
     }
     return context.l10n.text('ช่อง $ch', 'Channel $ch');
   }
@@ -149,7 +149,7 @@ class UsageScreen extends StatelessWidget {
                   delayMs: 140,
                   child: SFCard(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                      Text(context.l10n.text('น้ำที่ใช้ 7 วัน (ทุกแปลง)', 'Water, last 7 days (all)'),
+                      Text(context.l10n.text('น้ำที่ใช้ 7 วัน (ลิตร)', 'Water, last 7 days (L)'),
                           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       WaterBars(values: week, unit: context.l10n.text('ลิตร', 'L')),

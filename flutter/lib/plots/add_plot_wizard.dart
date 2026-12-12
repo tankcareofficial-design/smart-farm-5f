@@ -15,8 +15,19 @@ enum _Water { pump, mist }
 
 /// เพิ่มแปลงปลูก 4 ขั้น: ปลูกอะไร → ปลูกแบบไหน → ใช้อะไรให้น้ำ (+ช่อง) → ระบบตั้งให้ แล้วเลือกให้ AI ดูแลหรือแนะนำ
 class AddPlotWizard extends StatefulWidget {
-  const AddPlotWizard({super.key, required this.ai, required this.store, required this.controller});
+  const AddPlotWizard({
+    super.key,
+    required this.ai,
+    required this.store,
+    required this.controller,
+    this.initialChannel,
+    this.initialMist = false,
+  });
   final AiStore ai;
+
+  /// มาจากหน้าอุปกรณ์: เลือกช่องและชนิด (พ่นหมอก) ไว้ให้ก่อน
+  final int? initialChannel;
+  final bool initialMist;
   final DeviceStore store;
   final SmartFarmController controller;
 
@@ -35,6 +46,14 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
   bool _saving = false;
   String? _error;
 
+  @override
+  void initState() {
+    super.initState();
+    final ch = widget.initialChannel;
+    if (ch != null && ch >= 1 && ch <= 8 && !_takenChannels.contains(ch)) _channel = ch;
+    if (widget.initialMist) _water = _Water.mist;
+  }
+
   String _t(String th, String en) => context.l10n.text(th, en);
   bool get _thai => Localizations.localeOf(context).languageCode == 'th';
 
@@ -46,7 +65,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
 
   String? _deviceOn(int ch) {
     for (final d in widget.store.outputs) {
-      if (d.channel == ch - 1) return d.name;
+      if (d.channel == ch) return d.name;
     }
     return null;
   }
@@ -83,14 +102,26 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
         });
         await http.setChannelInfo(channel: ch, flowLpm: _flow, watts: 30);
       }
+      // อุปกรณ์เดิมในช่องนี้ที่ตั้งเวลา/เงื่อนไขไว้: เปลี่ยนเป็นกดเอง ไม่ให้แย่งกับ AI
+      for (final d in widget.store.outputs) {
+        if (d.channel == ch && d.mode != OutputControlMode.manual) {
+          try {
+            await widget.store.updateOutput(d.copyWith(
+              mode: OutputControlMode.manual,
+              schedule: d.schedule.copyWith(enabled: false),
+              condition: d.condition.copyWith(enabled: false),
+            ));
+          } catch (_) {}
+        }
+      }
       // ตั้งชื่อช่องในรายการอุปกรณ์ (ถ้ายังว่าง) ให้กดเอง/เห็นในหน้าหลักได้
-      if (_deviceOn(ch) == null && !widget.store.isChannelUsed(ch - 1)) {
+      if (_deviceOn(ch) == null && !widget.store.isChannelUsed(ch)) {
         try {
           await widget.store.addOutput(OutputDevice(
             id: 'output-${DateTime.now().microsecondsSinceEpoch}',
             name: _water == _Water.mist ? _t('พ่นหมอก', 'Mister') : '${_t('ปั๊ม', 'Pump')} ${cropName(_crop, thai: _thai)}',
             type: _water == _Water.mist ? OutputDeviceType.fogger : OutputDeviceType.pump,
-            channel: ch - 1,
+            channel: ch,
             isOn: false,
             enabled: true,
             mode: OutputControlMode.manual,

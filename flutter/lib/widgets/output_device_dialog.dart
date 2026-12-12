@@ -13,11 +13,19 @@ class OutputDeviceDialog extends StatefulWidget {
     required this.store,
     required this.sensorStore,
     this.existingDevice,
+    this.initialMode,
+    this.startStep = 0,
   });
 
   final DeviceStore store;
   final SensorStore sensorStore;
   final OutputDevice? existingDevice;
+
+  /// เลือกวิธีทำงานไว้ให้ก่อน (จากหน้ารายการอุปกรณ์)
+  final OutputControlMode? initialMode;
+
+  /// ข้ามไปขั้นที่ต้องการ เช่น 3 = ตั้งเวลา/เงื่อนไขทันที
+  final int startStep;
 
   @override
   State<OutputDeviceDialog> createState() => _OutputDeviceDialogState();
@@ -70,7 +78,8 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
     _nameController = TextEditingController(
       text: existing?.name ?? _fallbackDefaultNameForType(_selectedType),
     );
-    _selectedMode = existing?.mode ?? OutputControlMode.manual;
+    _selectedMode = widget.initialMode ?? existing?.mode ?? OutputControlMode.manual;
+    _currentStep = widget.startStep.clamp(0, _stepCount - 1);
     _selectedChannel = existing?.channel ?? _findFirstAvailableChannel();
     _startTime = TimeOfDay(
       hour: existing?.schedule.hour ?? 6,

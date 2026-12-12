@@ -126,7 +126,9 @@ class PlotDetailScreen extends StatelessWidget {
                             relayOn ? context.l10n.text('กำลังรด', 'Running') : context.l10n.text('ปิดอยู่', 'Off'), null),
                         const SizedBox(height: 8),
                         _kv(context, context.l10n.text('รดล่าสุด', 'Last watered'),
-                            last == null ? '-' : '${hhmmFromLocalEpoch(last.start)} · ${(last.durS / 60).ceil()} ${context.l10n.text('นาที', 'min')}', null),
+                            last == null
+                                ? context.l10n.text('ยังไม่เคย', 'Never')
+                                : '${last.start > 0 ? '${hhmmFromLocalEpoch(last.start)} · ' : ''}${(last.durS / 60).ceil()} ${context.l10n.text('นาที', 'min')}', null),
                       ]),
                     ),
                   ]),
@@ -211,7 +213,7 @@ class PlotDetailScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
                     Row(children: <Widget>[
                       Expanded(
-                        child: Text(context.l10n.text('น้ำที่ใช้ 7 วัน', 'Water, last 7 days'),
+                        child: Text(context.l10n.text('น้ำที่ใช้ 7 วัน (ลิตร)', 'Water, last 7 days (L)'),
                             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                       ),
                       TextButton(
@@ -263,9 +265,15 @@ class SoilRing extends StatelessWidget {
           painter: _RingPainter(v, thresholdPercent == null ? null : thresholdPercent! / 100),
           child: Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-              Text(percent == null ? '--' : '${(v * 100).round()}%',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              if (percent == null) ...<Widget>[
+                Icon(Icons.sensors_off_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                const SizedBox(height: 2),
+                Text(context.l10n.text('ยังไม่ต่อ\nเซนเซอร์ดิน', 'No soil\nsensor'),
+                    textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              ] else ...<Widget>[
+                Text('${(v * 100).round()}%', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+              ],
             ]),
           ),
         ),
@@ -328,7 +336,7 @@ class WaterBars extends StatelessWidget {
         for (final (i, v) in values.indexed)
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.end, children: <Widget>[
-              Text(v < 0.5 ? '0' : v.round().toString(), style: theme.textTheme.labelSmall),
+              Text(fmtAmount(v), style: theme.textTheme.labelSmall),
               const SizedBox(height: 4),
               TweenAnimationBuilder<double>(
                 tween: Tween<double>(begin: 0, end: mx <= 0 ? 0 : v / mx),
@@ -350,4 +358,11 @@ class WaterBars extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// ตัวเลขบนแท่งกราฟ: 0, 0.4, 3.5, 12
+String fmtAmount(double v) {
+  if (v <= 0.05) return '0';
+  if (v < 10) return v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+  return v.round().toString();
 }

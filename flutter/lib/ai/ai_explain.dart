@@ -97,7 +97,9 @@ AiPlotView? explainPlot(Map<String, dynamic> ai, Map<String, dynamic> p, {requir
     'soak' => (t('เพิ่งรด รอให้น้ำซึม', 'Just watered, letting it soak'), AiTone.good),
     'no_sensor' => (t('อ่านความชื้นดินไม่ได้', 'Cannot read soil moisture'), AiTone.problem),
     'lock_emergency' => (t('หยุดไว้ · หยุดฉุกเฉินอยู่', 'Paused · emergency stop'), AiTone.problem),
-    'lock_manual' => (t('หยุดไว้ · คุณสั่งปั๊มเองอยู่', 'Paused · you control the pump'), AiTone.neutral),
+    'lock_manual' => p['relayOn'] == true
+        ? (t('กำลังรดตามที่คุณสั่ง', 'Watering as you asked'), AiTone.active)
+        : (t('คุณเพิ่งปิดเอง · AI รอสักครู่', 'You just switched it off · AI waits a moment'), AiTone.neutral),
     'lock_busy' => (t('หยุดไว้ · ช่องนี้ถูกตารางเวลาใช้อยู่', 'Paused · channel used by a schedule'), AiTone.neutral),
     _ => (t('ปิดอยู่', 'Off'), AiTone.neutral),
   };
@@ -109,6 +111,8 @@ AiPlotView? explainPlot(Map<String, dynamic> ai, Map<String, dynamic> p, {requir
         'Water ${minutes.toStringAsFixed(0)} min (~${waterL.round()} L) · $conf% sure'),
     'ok' || 'hold_rain' || 'hold_night' => t('มั่นใจ $conf% · ถ้ารดตอนนี้ใช้ ${minutes.toStringAsFixed(0)} นาที',
         '$conf% sure · a run now would take ${minutes.toStringAsFixed(0)} min'),
+    'lock_manual' => t('AI จะกลับมาดูแลเองภายใน 5 นาที', 'The AI takes over again within 5 minutes'),
+    'no_sensor' => t('ยังไม่ได้ต่อเซนเซอร์ความชื้นดิน', 'No soil moisture sensor connected yet'),
     _ => t('ช่อง $ch', 'Channel $ch'),
   };
 

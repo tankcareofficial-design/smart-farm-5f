@@ -789,8 +789,8 @@ class _DeviceRow extends StatelessWidget {
         ),
         OutputControlMode.automatic => context.l10n.text('ทำงานเองตามเซ็นเซอร์', 'Auto by sensor'),
         OutputControlMode.manual => context.l10n.text(
-          'ปิดอยู่ · ช่อง ${device.channel + 1}',
-          'Off · channel ${device.channel + 1}',
+          'ปิดอยู่ · ช่อง ${device.channel}',
+          'Off · channel ${device.channel}',
         ),
       };
     }

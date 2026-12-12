@@ -5,7 +5,7 @@ import 'package:smart_farm/models/output_device.dart';
 void main() {
   test('pump automatic uses the morning schedule', () {
     final d = buildDeviceFromChoice(
-        id: 'x', preset: presetFor(OutputDeviceType.pump), channel: 0, name: 'ปั๊ม', automatic: true);
+        id: 'x', preset: presetFor(OutputDeviceType.pump), channel: 1, name: 'ปั๊ม', automatic: true);
     expect(d.mode, OutputControlMode.schedule);
     expect(d.schedule.enabled, isTrue);
     expect(d.schedule.startLabel, '06:00');

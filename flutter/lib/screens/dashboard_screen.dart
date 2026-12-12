@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
@@ -10,18 +8,16 @@ import '../stores/device_store.dart';
 import '../stores/sensor_store.dart';
 import '../stores/settings_store.dart';
 import 'crop_profiles_screen.dart';
+import 'sensor_screen.dart';
 import 'irrigation_zones_screen.dart';
 import '../widgets/dashboard/dashboard_overview_widgets.dart';
 import '../widgets/dashboard/live_datetime_header.dart';
-import '../home/add_device_sheet.dart';
 import '../home/farm_status_text.dart';
 import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
 import '../widgets/dashboard/dashboard_data_widgets.dart';
 import '../ai/ai_home_card.dart';
 import '../ai/ai_store.dart';
-import '../plots/home_plots_preview.dart';
-import '../plots/plot_view.dart';
 import '../ai/ai_live_page.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -62,28 +58,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Map<String, dynamic>? get _ai => widget.aiStore?.ai;
   Map<String, dynamic>? get _mist => widget.aiStore?.mist;
 
-  Future<void> _openAddDevice(BuildContext context) async {
-    if (!widget.store.controllerConnected) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          key: const Key('dashboard-controller-offline-warning'),
-          content: Text(context.l10n.text(
-            'ยังเพิ่มอุปกรณ์ไม่ได้ เพราะติดต่อกล่องไม่ได้ ตรวจว่ากล่องเปิดอยู่และมีสัญญาณ',
-            'Cannot add a device while the box is unreachable.',
-          )),
-        ),
-      );
-      return;
-    }
-    final added = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => AddDeviceSheet(store: widget.store, controller: widget.controller),
-    );
-    if (added == true) unawaited(widget.aiStore?.refresh());
-  }
+  bool get _aiInUse =>
+      (widget.aiStore?.plots.any((p) => p['enabled'] == true) ?? false) || _mist?['enabled'] == true;
 
   @override
   void didUpdateWidget(covariant DashboardScreen oldWidget) {
@@ -222,31 +198,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     );
                   }),
-                  const SizedBox(height: 12),
-                  FadeSlideIn(
-                    delayMs: 90,
-                    child: AiHomeCard(
-                      ai: _ai,
-                      available: widget.aiStore?.available ?? true,
-                      onOpen: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(builder: (_) => AiLivePage(controller: widget.controller)),
-                      ),
-                    ),
-                  ),
-                  if (widget.aiStore != null) ...<Widget>[
+                  // AI เป็นตัวเลือก: แสดงการ์ดเฉพาะเมื่อมีอุปกรณ์ที่ให้ AI ดูแล
+                  if (_aiInUse) ...<Widget>[
+                    const SizedBox(height: 12),
                     FadeSlideIn(
-                      delayMs: 105,
-                      child: SFSectionTitle(
-                        context.l10n.text('แปลงของฉัน', 'My plots'),
-                        action: context.l10n.text('ดูทั้งหมด', 'View all'),
-                        onAction: () => widget.onNavigate(1),
-                      ),
-                    ),
-                    FadeSlideIn(
-                      delayMs: 110,
-                      child: HomePlotsPreview(
-                        plots: plotSummaries(_ai, thai: Localizations.localeOf(context).languageCode == 'th'),
-                        onOpen: () => widget.onNavigate(1),
+                      delayMs: 90,
+                      child: AiHomeCard(
+                        ai: _ai,
+                        available: widget.aiStore?.available ?? true,
+                        onOpen: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(builder: (_) => AiLivePage(controller: widget.controller)),
+                        ),
                       ),
                     ),
                   ],
@@ -254,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     delayMs: 120,
                     child: SFSectionTitle(
                       context.l10n.text('อุปกรณ์', 'Devices'),
-                      action: context.l10n.text('ตั้งค่าอุปกรณ์', 'Manage'),
+                      action: context.l10n.text('ดูทั้งหมด', 'View all'),
                       onAction: () => widget.onNavigate(1),
                     ),
                   ),
@@ -263,14 +225,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: DashboardDevicePreview(
                       store: widget.store,
                       controller: widget.controller,
-                      onAdd: () => _openAddDevice(context),
+                      onAdd: () => widget.onNavigate(1),
                     ),
                   ),
                   FadeSlideIn(
                     delayMs: 220,
                     child: SFSectionTitle(
                       context.l10n.text('สภาพแวดล้อม', 'Environment'),
-                      action: context.l10n.text('ดูทั้งหมด', 'View all'),
+                      action: context.l10n.text('ดูกราฟ', 'Charts'),
                       onAction: () => widget.onNavigate(2),
                     ),
                   ),
@@ -279,7 +241,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: DashboardSensorGrid(
                       store: widget.sensorStore,
                       state: farmState,
-                      onAdd: () => widget.onNavigate(2),
+                      onAdd: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+                        builder: (_) => SensorScreen(store: widget.sensorStore, controller: widget.controller),
+                      )),
                     ),
                   ),
                   const SizedBox(height: 18),

@@ -33,6 +33,9 @@ class ClockService {
   TwoWire *_wire = nullptr;
   ClockSnapshot _snapshot;
   uint32_t _lastReadMs = 0;
+  bool _ntpStarted = false;
+  bool _rtcFixTried = false;
+  bool applyNtpFallback();
   static uint8_t bcdToDec(uint8_t value);
   static uint8_t decToBcd(uint8_t value);
   static bool isLeapYear(uint16_t year);
