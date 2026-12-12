@@ -69,7 +69,7 @@ void main() {
     await t.tap(find.byKey(const Key('acct_submit')));
     await t.pumpAndSettle();
     expect(auth.user?.email, 'a@b.com');
-    await t.scrollUntilVisible(find.byKey(const Key('acct_signout')), 300);
+    await t.scrollUntilVisible(find.byKey(const Key('acct_signout')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const Key('acct_signout')), findsOneWidget);
 
     await t.tap(find.byKey(const Key('acct_signout')));
