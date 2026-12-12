@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../ai/ai_explain.dart';
 import '../ai/ai_live_page.dart';
 import '../ai/ai_store.dart';
 import '../controllers/smart_farm_controller.dart';

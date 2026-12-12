@@ -32,24 +32,23 @@ class PlotDetailScreen extends StatelessWidget {
 
   Future<void> _set(BuildContext context, Map<String, dynamic> change) async {
     final messenger = ScaffoldMessenger.of(context);
+    final failText = context.l10n.text('บันทึกไม่สำเร็จ ลองอีกครั้ง', 'Could not save. Try again.');
     try {
       await controller.http.setAiPlot(<String, dynamic>{'i': index, ...change});
       await ai.refresh();
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(context.l10n.text('บันทึกไม่สำเร็จ ลองอีกครั้ง', 'Could not save. Try again.'))));
+      messenger.showSnackBar(SnackBar(content: Text(failText)));
     }
   }
 
   Future<void> _waterNow(BuildContext context, int channel, int minutes, bool on) async {
     final messenger = ScaffoldMessenger.of(context);
+    final okText = on
+        ? context.l10n.text('เริ่มรดน้ำ $minutes นาที แล้วปิดเอง', 'Watering for $minutes min, then off')
+        : context.l10n.text('หยุดรดแล้ว', 'Stopped');
+    final failText = context.l10n.text('สั่งไม่สำเร็จ ตรวจการเชื่อมต่อกล่อง', 'Command failed. Check the box connection.');
     final ok = await controller.setRelayTimed(channel - 1, on, minutes * 60);
-    messenger.showSnackBar(SnackBar(
-      content: Text(ok
-          ? (on
-              ? context.l10n.text('เริ่มรดน้ำ $minutes นาที แล้วปิดเอง', 'Watering for $minutes min, then off')
-              : context.l10n.text('หยุดรดแล้ว', 'Stopped'))
-          : context.l10n.text('สั่งไม่สำเร็จ ตรวจการเชื่อมต่อกล่อง', 'Command failed. Check the box connection.')),
-    ));
+    messenger.showSnackBar(SnackBar(content: Text(ok ? okText : failText)));
     await ai.refresh();
   }
 
