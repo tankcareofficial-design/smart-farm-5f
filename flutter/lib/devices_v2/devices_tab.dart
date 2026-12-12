@@ -59,7 +59,6 @@ class DevicesTab extends StatelessWidget {
       animation: Listenable.merge(<Listenable>[store, controller, ai]),
       builder: (context, _) {
         final thai = Localizations.localeOf(context).languageCode == 'th';
-        final theme = Theme.of(context);
         final rows = buildChannelRows(
           devices: store.outputs,
           plots: plotSummaries(ai.ai, thai: thai),
@@ -88,10 +87,6 @@ class DevicesTab extends StatelessWidget {
                         '${rows.length} of 8 channels used · $running on',
                       ),
                     ),
-                  ),
-                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ]),
                   ),
                   if (!controller.connected) ...<Widget>[
                     const SizedBox(height: 12),
