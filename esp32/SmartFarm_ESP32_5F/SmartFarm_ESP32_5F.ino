@@ -14,6 +14,7 @@
 #include "OtaOnline.h"
 #include "CloudReporter.h"
 #include "DataLogger.h"
+#include "MistController.h"
 #include "ClockService.h"
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
@@ -108,6 +109,7 @@ void setup() {
   wifiTransport.begin(deviceId, relayManager, stateManager, automationEngine, protocol, clockService, scheduleAutomationEngine, systemHealthManager);
   CloudReporter::begin(deviceId);
   DataLogger::begin();
+  MistController::begin(preferences);
 
   Serial.println();
   Serial.println("Smart Farm+ Controller");
@@ -141,5 +143,7 @@ void loop() {
   stateManager.update(protocol);
   feedCloudReporter();
   runCloudCommand();
+  MistController::update(relayManager, automationEngine, stateManager, clockService, eventLog,
+                         wifiTransport.emergencyLatched(), scheduleAutomationEngine.controlledRelayMask());
   delay(2);
 }

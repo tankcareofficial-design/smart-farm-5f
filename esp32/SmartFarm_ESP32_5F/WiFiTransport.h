@@ -91,4 +91,5 @@ class WiFiTransport {
   void handleLogInfo();
   void handleLogChunk();
   void handleLogClear();
+  void handleMist(bool write);
 };

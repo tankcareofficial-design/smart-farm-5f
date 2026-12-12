@@ -132,6 +132,12 @@ class Esp32HttpService {
     int length = 12000,
   }) => _getJson('/api/v3/log/chunk?file=$file&offset=$offset&len=$length');
 
+  // โหมดพ่นหมอก (GET = สถานะ+ค่าตั้ง, POST = ส่งเฉพาะฟิลด์ที่เปลี่ยน)
+  Future<Map<String, dynamic>> getMist() => _getJson('/api/v3/mist');
+
+  Future<Map<String, dynamic>> setMist(Map<String, dynamic> changes) =>
+      _postJson('/api/v3/mist', changes);
+
   Future<Map<String, dynamic>> clearLog() =>
       _postJson('/api/v3/log/clear', const <String, dynamic>{});
 

@@ -7,6 +7,7 @@ import '../models/app_settings.dart';
 import '../models/controller_candidate.dart';
 import '../pages/esp32_controller_page.dart';
 import '../pages/farm_log_page.dart';
+import '../pages/mist_page.dart';
 import '../stores/settings_store.dart';
 import '../widgets/settings_tile.dart';
 import '../services/auth_scope.dart';
@@ -146,6 +147,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
                       builder: (_) => FarmLogPage(controller: widget.controller),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SettingsTile(
+                  icon: Icons.water_drop_rounded,
+                  title: context.l10n.text('โหมดพ่นหมอก', 'Misting mode'),
+                  subtitle: context.l10n.text(
+                    'พ่นเองเมื่อร้อนและอากาศแห้ง งดเมื่อชื้นหรือฝนใกล้มา',
+                    'Sprays when hot and dry, pauses when humid or rain is near',
+                  ),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MistPage(controller: widget.controller),
                     ),
                   ),
                 ),

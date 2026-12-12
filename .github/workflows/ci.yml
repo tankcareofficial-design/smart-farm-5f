@@ -35,6 +35,8 @@ jobs:
           ./test_cloud_payload
           g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_datalog_format.cpp -o test_datalog_format
           ./test_datalog_format
+          g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_mist_logic.cpp -o test_mist_logic
+          ./test_mist_logic
 
   flutter:
     name: Flutter analyze and test

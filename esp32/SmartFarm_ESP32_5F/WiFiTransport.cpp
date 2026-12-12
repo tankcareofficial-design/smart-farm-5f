@@ -1,5 +1,6 @@
 #include "WiFiTransport.h"
 #include "DataLogger.h"
+#include "MistController.h"
 #include "CloudReporter.h"
 #include "Config.h"
 #include "Protocol.h"
@@ -95,6 +96,8 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
   _server.on("/api/v3/log/chunk", HTTP_GET, [this]() { handleLogChunk(); });
   _server.on("/api/v3/log/clear", HTTP_POST, [this]() { handleLogClear(); });
+  _server.on("/api/v3/mist", HTTP_GET, [this]() { handleMist(false); });
+  _server.on("/api/v3/mist", HTTP_POST, [this]() { handleMist(true); });
   _server.on("/api/v3/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
   _server.on("/api/v3/ota/check", HTTP_POST, [this]() { handleOtaCheck(); });
   _server.on("/api/v3/ota/install", HTTP_POST, [this]() { handleOtaInstall(); });
@@ -742,6 +745,19 @@ void WiFiTransport::handleLogClear() {
   JsonDocument response;
   response["ok"] = ok;
   sendJson(ok ? 200 : 500, response);
+}
+
+// ---- โหมดพ่นหมอก ----
+void WiFiTransport::handleMist(bool write) {
+  if (write) {
+    JsonDocument request;
+    if (deserializeJson(request, _server.arg("plain"))) { sendError(400, "invalid_json", "Invalid JSON."); return; }
+    String err;
+    if (!MistController::applyConfig(request.as<JsonObjectConst>(), err)) { sendError(400, err.c_str(), err); return; }
+  }
+  JsonDocument response;
+  MistController::writeStatus(response.to<JsonObject>());
+  sendJson(200, response);
 }
 
 void WiFiTransport::sendJson(int statusCode, JsonDocument &document) {
