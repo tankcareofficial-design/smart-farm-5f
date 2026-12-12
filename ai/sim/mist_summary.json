@@ -1,0 +1,110 @@
+{
+ "none/all": {
+  "water_l": 0.0,
+  "vpd_excess_kpah": 5.671,
+  "rh_gt85_min": 64.817,
+  "t_ge35_min": 79.679,
+  "sprays": 0.0,
+  "t_mean_day": 31.449,
+  "n": 240
+ },
+ "none/dry_days": {
+  "water_l": 0.0,
+  "vpd_excess_kpah": 8.837,
+  "rh_gt85_min": 23.926,
+  "t_ge35_min": 140.61,
+  "sprays": 0.0,
+  "t_mean_day": 32.82,
+  "n": 136
+ },
+ "none/rainy_days": {
+  "water_l": 0.0,
+  "vpd_excess_kpah": 1.531,
+  "rh_gt85_min": 118.288,
+  "t_ge35_min": 0.0,
+  "sprays": 0.0,
+  "t_mean_day": 29.655,
+  "n": 104
+ },
+ "fixed/all": {
+  "water_l": 4.5,
+  "vpd_excess_kpah": 4.669,
+  "rh_gt85_min": 75.521,
+  "t_ge35_min": 57.883,
+  "sprays": 12.0,
+  "t_mean_day": 31.133,
+  "n": 240
+ },
+ "fixed/dry_days": {
+  "water_l": 4.5,
+  "vpd_excess_kpah": 7.485,
+  "rh_gt85_min": 24.566,
+  "t_ge35_min": 102.147,
+  "sprays": 12.0,
+  "t_mean_day": 32.505,
+  "n": 136
+ },
+ "fixed/rainy_days": {
+  "water_l": 4.5,
+  "vpd_excess_kpah": 0.987,
+  "rh_gt85_min": 142.154,
+  "t_ge35_min": 0.0,
+  "sprays": 12.0,
+  "t_mean_day": 29.339,
+  "n": 104
+ },
+ "rule/all": {
+  "water_l": 11.933,
+  "vpd_excess_kpah": 2.252,
+  "rh_gt85_min": 67.975,
+  "t_ge35_min": 9.6,
+  "sprays": 31.821,
+  "t_mean_day": 30.617,
+  "n": 240
+ },
+ "rule/dry_days": {
+  "water_l": 19.539,
+  "vpd_excess_kpah": 3.166,
+  "rh_gt85_min": 28.162,
+  "t_ge35_min": 16.941,
+  "sprays": 52.103,
+  "t_mean_day": 31.46,
+  "n": 136
+ },
+ "rule/rainy_days": {
+  "water_l": 1.987,
+  "vpd_excess_kpah": 1.057,
+  "rh_gt85_min": 120.038,
+  "t_ge35_min": 0.0,
+  "sprays": 5.298,
+  "t_mean_day": 29.516,
+  "n": 104
+ },
+ "dose/all": {
+  "water_l": 11.44,
+  "vpd_excess_kpah": 2.292,
+  "rh_gt85_min": 64.867,
+  "t_ge35_min": 9.658,
+  "sprays": 32.958,
+  "t_mean_day": 30.652,
+  "n": 240
+ },
+ "dose/dry_days": {
+  "water_l": 18.803,
+  "vpd_excess_kpah": 3.23,
+  "rh_gt85_min": 23.993,
+  "t_ge35_min": 17.044,
+  "sprays": 53.713,
+  "t_mean_day": 31.511,
+  "n": 136
+ },
+ "dose/rainy_days": {
+  "water_l": 1.811,
+  "vpd_excess_kpah": 1.065,
+  "rh_gt85_min": 118.317,
+  "t_ge35_min": 0.0,
+  "sprays": 5.817,
+  "t_mean_day": 29.528,
+  "n": 104
+ }
+}
