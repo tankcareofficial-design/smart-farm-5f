@@ -200,6 +200,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     );
                   }),
+                  const SizedBox(height: 12),
+                  FadeSlideIn(delayMs: 70, child: FarmHealthCard(result: health)),
                   // AI เป็นตัวเลือก: แสดงการ์ดเฉพาะเมื่อมีอุปกรณ์ที่ให้ AI ดูแล
                   if (_aiInUse) ...<Widget>[
                     const SizedBox(height: 12),
@@ -318,13 +320,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           title: Text(context.l10n.text('เครื่องมือเพิ่มเติม', 'More tools'),
                               style: const TextStyle(fontWeight: FontWeight.w800)),
                           subtitle: Text(context.l10n.text(
-                            'ความพร้อมระบบ ชุดค่าปลูกผัก โซนให้น้ำ แจ้งเตือน',
-                            'System readiness, crop presets, zones, alerts',
+                            'ชุดค่าปลูกผัก โซนให้น้ำ และบันทึกเหตุการณ์',
+                            'Crop presets, zones and event log',
                           )),
                           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           children: <Widget>[
-                            FarmHealthCard(result: health),
-                            const SizedBox(height: 8),
                             ListTile(
                               key: const Key('open-crop-presets'),
                               leading: const Icon(Icons.eco_rounded),
