@@ -68,6 +68,6 @@ void main() {
     );
 
     expect(find.text('31.5 °C'), findsOneWidget);
-    expect(find.text('ยังไม่ได้ติดตั้งเซ็นเซอร์'), findsNWidgets(3));
+    expect(find.text('กำลังโหลดการตั้งค่าเซ็นเซอร์'), findsNWidgets(3));
   });
 }
