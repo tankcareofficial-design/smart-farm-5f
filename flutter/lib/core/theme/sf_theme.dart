@@ -20,7 +20,8 @@ abstract final class SFTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: SFColors.background,
+      // พื้นเขียวอ่อนเดียวกับพื้นหลังไล่สีของแท็บหลัก
+      scaffoldBackgroundColor: const Color(0xFFEDF7F0),
       fontFamily: null,
       textTheme: const TextTheme(
         displaySmall: SFTextStyles.display,
@@ -35,17 +36,20 @@ abstract final class SFTheme {
       appBarTheme: const AppBarTheme(
         elevation: 0,
         centerTitle: false,
-        backgroundColor: SFColors.background,
-        foregroundColor: SFColors.textPrimary,
+        backgroundColor: Color(0xFFEDF7F0),
+        foregroundColor: Color(0xFF143D22),
+        titleTextStyle: TextStyle(color: Color(0xFF143D22), fontSize: 21, fontWeight: FontWeight.w900),
         surfaceTintColor: Colors.transparent,
       ),
-      cardTheme: const CardThemeData(
-        elevation: 0,
+      cardTheme: CardThemeData(
+        elevation: 6,
+        shadowColor: const Color(0xFF2E7D32).withValues(alpha: .14),
         margin: EdgeInsets.zero,
-        color: SFColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: SFRadius.large,
-          side: BorderSide(color: SFColors.border),
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+          side: BorderSide(color: Color(0xFFD9EEDF)),
         ),
       ),
       inputDecorationTheme: const InputDecorationTheme(

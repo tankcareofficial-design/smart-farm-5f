@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import '../core/ui/farm_kit.dart';
+import '../core/widgets/sf_motion.dart';
 import '../services/esp32_http_service.dart';
 
 /// ข้อความเลขทศนิยมของค่าเซ็นเซอร์ ('-' ถ้าไม่มีค่า)
@@ -94,28 +96,104 @@ class _SensorLabPageState extends State<SensorLabPage> {
     }
   }
 
-  Widget _card(IconData icon, String title, String value, String sub, bool ok,
-      {List<Widget> actions = const []}) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+  /// การ์ดเซ็นเซอร์ 1 ตัว: ไอคอนสี + ชื่อ + ป้ายสถานะ, ค่าตัวใหญ่, รายละเอียด
+  /// ถ้าไม่พบ: บอกว่าต่อที่ขาไหน แทนปุ่มที่กดไม่ได้
+  Widget _sensor({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required bool ok,
+    required String value,
+    required String detail,
+    required String wiring,
+    List<(String, VoidCallback)> actions = const [],
+    int delay = 0,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: FadeSlideIn(
+        delayMs: delay,
+        child: Panel(
+          highlighted: ok,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(icon, color: ok ? Theme.of(context).colorScheme.primary : Theme.of(context).disabledColor),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
-              Text(ok ? value : _t('ไม่พบ', 'Not found'),
-                  style: Theme.of(context).textTheme.titleMedium),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: (ok ? color : context.mutedColor).withValues(alpha: .13),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: ok ? color : context.mutedColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(title,
+                    style: TextStyle(color: context.titleColor, fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: (ok ? kLeafBright : kRose).withValues(alpha: .13),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(ok ? Icons.check_circle_rounded : Icons.link_off_rounded,
+                      size: 15, color: ok ? kLeaf : kRose),
+                  const SizedBox(width: 4),
+                  Text(ok ? _t('ทำงาน', 'Working') : _t('ไม่พบ', 'Not found'),
+                      style: TextStyle(
+                          color: ok ? kLeaf : kRose, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                ]),
+              ),
             ]),
-            const SizedBox(height: 4),
-            Text(sub, style: Theme.of(context).textTheme.bodySmall),
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 4, children: actions),
+            if (ok) ...[
+              const SizedBox(height: 12),
+              Text(value,
+                  style: TextStyle(color: context.titleColor, fontSize: 30, fontWeight: FontWeight.w900, height: 1)),
+              const SizedBox(height: 6),
+              Text(detail, style: TextStyle(color: context.mutedColor, fontSize: 13, height: 1.4)),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  for (final (i, a) in actions.indexed) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kLeaf,
+                            side: const BorderSide(color: kLeafLight),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          onPressed: a.$2,
+                          child: Text(a.$1, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ]),
+              ],
+            ] else ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: context.isDark ? Colors.white10 : const Color(0xFFF4F8F5),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.cable_rounded, size: 18, color: context.mutedColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(wiring, style: TextStyle(color: context.titleColor, fontSize: 13, height: 1.45)),
+                  ),
+                ]),
+              ),
             ],
-          ],
+          ]),
         ),
       ),
     );
@@ -126,78 +204,105 @@ class _SensorLabPageState extends State<SensorLabPage> {
     final s = _s;
     Map<String, dynamic> m(String k) => (s?[k] as Map?)?.cast<String, dynamic>() ?? const {};
     final soil = m('soil'), water = m('water'), light = m('light'), power = m('power');
-    return Scaffold(
-      appBar: AppBar(title: Text(_t('ทดสอบเซ็นเซอร์', 'Sensor test'))),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (_error != null) Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(_error!))),
-                if (s != null) ...[
-                  _card(
-                    Icons.grass_rounded,
-                    _t('ความชื้นดิน', 'Soil moisture'),
-                    sensorNum(soil['pct'], dec: 0, unit: '%'),
-                    _t('ค่าดิบ ${sensorNum(soil['raw'], dec: 0)} · แห้ง ${soil['dry']} · เปียก ${soil['wet']}'
-                        '${soil['calibrated'] == true ? '' : ' · ยังไม่ได้คาลิเบรต'}',
-                        'Raw ${sensorNum(soil['raw'], dec: 0)} · dry ${soil['dry']} · wet ${soil['wet']}'
-                        '${soil['calibrated'] == true ? '' : ' · not calibrated'}'),
-                    soil['pct'] is num,
-                    actions: [
-                      OutlinedButton(
-                        onPressed: soil['pct'] is num ? () => _cal('soil_dry', _t('บันทึกค่าแห้ง (วางในอากาศ)', 'Save dry value (in air)')) : null,
-                        child: Text(_t('บันทึกค่าแห้ง', 'Set dry')),
-                      ),
-                      OutlinedButton(
-                        onPressed: soil['pct'] is num ? () => _cal('soil_wet', _t('บันทึกค่าเปียก (แช่น้ำ)', 'Save wet value (in water)')) : null,
-                        child: Text(_t('บันทึกค่าเปียก', 'Set wet')),
-                      ),
-                    ],
-                  ),
-                  _card(
-                    Icons.water_rounded,
-                    _t('ระดับน้ำในถัง', 'Tank level'),
-                    sensorNum(water['pct'], dec: 0, unit: '%'),
-                    _t('ระยะถึงผิวน้ำ ${sensorNum(water['cm'], unit: 'ซม.')} · ว่าง ${water['emptyCm']} ซม. · เต็ม ${water['fullCm']} ซม.'
-                        '${water['calibrated'] == true ? '' : ' · ยังไม่ได้คาลิเบรต'}',
-                        'Distance ${sensorNum(water['cm'], unit: 'cm')} · empty ${water['emptyCm']} cm · full ${water['fullCm']} cm'
-                        '${water['calibrated'] == true ? '' : ' · not calibrated'}'),
-                    water['ok'] == true,
-                    actions: [
-                      OutlinedButton(
-                        onPressed: water['ok'] == true ? () => _cal('tank_empty', _t('บันทึกว่าถังว่าง', 'Save as empty tank')) : null,
-                        child: Text(_t('ตอนนี้ถังว่าง', 'Tank is empty')),
-                      ),
-                      OutlinedButton(
-                        onPressed: water['ok'] == true ? () => _cal('tank_full', _t('บันทึกว่าถังเต็ม', 'Save as full tank')) : null,
-                        child: Text(_t('ตอนนี้ถังเต็ม', 'Tank is full')),
-                      ),
-                    ],
-                  ),
-                  _card(
-                    Icons.wb_sunny_rounded,
-                    _t('ความเข้มแสง', 'Light'),
-                    sensorNum(light['lux'], dec: 0, unit: 'lux'),
-                    _t('VEML7700 · แดดจัดราว 50,000–100,000 lux', 'VEML7700 · full sun is roughly 50,000–100,000 lux'),
-                    light['ok'] == true,
-                  ),
-                  _card(
-                    Icons.bolt_rounded,
-                    _t('แรงดันไฟ', 'Supply voltage'),
-                    sensorNum(power['volts'], dec: 2, unit: 'V'),
-                    _t('INA226 (วัดแรงดันอย่างเดียว)', 'INA226 (voltage only)'),
-                    power['ok'] == true,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _t('ค่าอัปเดตทุก 3 วินาที ถ้าขึ้น "ไม่พบ" ให้ตรวจสายและไฟเลี้ยงของเซ็นเซอร์ตัวนั้น',
-                        'Values refresh every 3 seconds. If a sensor shows "Not found", check its wiring and power.'),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ],
+    final found = [soil['pct'] is num, water['ok'] == true, light['ok'] == true, power['ok'] == true]
+        .where((x) => x)
+        .length;
+    final soilCal = soil['calibrated'] == true ? '' : _t(' · ยังไม่ได้คาลิเบรต', ' · not calibrated');
+    final tankCal = water['calibrated'] == true ? '' : _t(' · ยังไม่ได้คาลิเบรต', ' · not calibrated');
+    return SubPage(
+      title: _t('ทดสอบเซ็นเซอร์', 'Sensor test'),
+      children: [
+        if (_loading)
+          const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+        else ...[
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Panel(
+                child: Row(children: [
+                  const Icon(Icons.cloud_off_rounded, color: kRose),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(_error!, style: TextStyle(color: context.titleColor))),
+                ]),
+              ),
             ),
+          if (s != null) ...[
+            GlowPanel(
+              padding: const EdgeInsets.all(18),
+              child: Row(children: [
+                const Icon(Icons.sensors_rounded, color: Colors.white, size: 34),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_t('พบ $found จาก 4 ตัว', '$found of 4 found'),
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                    Text(_t('อ่านค่าใหม่ทุก 3 วินาที', 'Refreshes every 3 seconds'),
+                        style: TextStyle(color: Colors.white.withValues(alpha: .9))),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            _sensor(
+              icon: Icons.grass_rounded,
+              color: kSoil,
+              title: _t('ความชื้นดิน', 'Soil moisture'),
+              ok: soil['pct'] is num,
+              value: sensorNum(soil['pct'], dec: 0, unit: '%'),
+              detail: _t('ค่าดิบ ${sensorNum(soil['raw'], dec: 0)} · แห้ง ${soil['dry']} · เปียก ${soil['wet']}$soilCal',
+                  'Raw ${sensorNum(soil['raw'], dec: 0)} · dry ${soil['dry']} · wet ${soil['wet']}$soilCal'),
+              wiring: _t(
+                  'ต่อขา AO → GPIO1, VCC → GPIO2 (กล่องจ่ายไฟให้เอง), GND → GND${soil['raw'] is num ? ' · ค่าดิบตอนนี้ ${sensorNum(soil['raw'], dec: 0)} (ต่ำเกินจะถือว่าไม่ได้ต่อ)' : ''}',
+                  'AO → GPIO1, VCC → GPIO2 (powered by the box), GND → GND'),
+              actions: [
+                (_t('บันทึกค่าแห้ง', 'Set dry'), () => _cal('soil_dry', _t('บันทึกค่าแห้ง (วางในอากาศ)', 'Save dry value (in air)'))),
+                (_t('บันทึกค่าเปียก', 'Set wet'), () => _cal('soil_wet', _t('บันทึกค่าเปียก (แช่น้ำ)', 'Save wet value (in water)'))),
+              ],
+              delay: 40,
+            ),
+            _sensor(
+              icon: Icons.water_rounded,
+              color: kWater,
+              title: _t('ระดับน้ำในถัง', 'Tank level'),
+              ok: water['ok'] == true,
+              value: sensorNum(water['pct'], dec: 0, unit: '%'),
+              detail: _t(
+                  'ระยะถึงผิวน้ำ ${sensorNum(water['cm'], unit: 'ซม.')} · ว่าง ${water['emptyCm']} ซม. · เต็ม ${water['fullCm']} ซม.$tankCal',
+                  'Distance ${sensorNum(water['cm'], unit: 'cm')} · empty ${water['emptyCm']} cm · full ${water['fullCm']} cm$tankCal'),
+              wiring: _t('JSN-SR04T: Trig → GPIO11, Echo → GPIO12 (ผ่านตัวแบ่งแรงดัน 5V→3.3V), ไฟ 5V และ GND',
+                  'JSN-SR04T: Trig → GPIO11, Echo → GPIO12 (via a 5V→3.3V divider), 5V and GND'),
+              actions: [
+                (_t('ตอนนี้ถังว่าง', 'Tank is empty'), () => _cal('tank_empty', _t('บันทึกว่าถังว่าง', 'Save as empty tank'))),
+                (_t('ตอนนี้ถังเต็ม', 'Tank is full'), () => _cal('tank_full', _t('บันทึกว่าถังเต็ม', 'Save as full tank'))),
+              ],
+              delay: 80,
+            ),
+            _sensor(
+              icon: Icons.wb_sunny_rounded,
+              color: kSun,
+              title: _t('ความเข้มแสง', 'Light'),
+              ok: light['ok'] == true,
+              value: sensorNum(light['lux'], dec: 0, unit: 'lux'),
+              detail: _t('แดดจัดราว 50,000–100,000 lux · ในร่มราว 1,000–10,000 lux',
+                  'Full sun ≈ 50,000–100,000 lux · shade ≈ 1,000–10,000 lux'),
+              wiring: _t('VEML7700 (I2C 0x10): SDA → GPIO8, SCL → GPIO9, ไฟ 3.3V และ GND',
+                  'VEML7700 (I2C 0x10): SDA → GPIO8, SCL → GPIO9, 3.3V and GND'),
+              delay: 120,
+            ),
+            _sensor(
+              icon: Icons.bolt_rounded,
+              color: kBerry,
+              title: _t('แรงดันไฟ', 'Supply voltage'),
+              ok: power['ok'] == true,
+              value: sensorNum(power['volts'], dec: 2, unit: 'V'),
+              detail: _t('INA226 วัดแรงดันของแหล่งจ่ายไฟ', 'INA226 measures the supply voltage'),
+              wiring: _t('INA226 (I2C 0x40): SDA → GPIO8, SCL → GPIO9 ใช้สายร่วมกับเซ็นเซอร์แสงได้, VBUS → ไฟที่จะวัด',
+                  'INA226 (I2C 0x40): SDA → GPIO8, SCL → GPIO9 (shared bus), VBUS → the supply to measure'),
+              delay: 160,
+            ),
+          ],
+        ],
+      ],
     );
   }
 }
