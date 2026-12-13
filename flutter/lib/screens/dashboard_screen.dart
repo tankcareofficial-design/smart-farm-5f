@@ -19,6 +19,7 @@ import '../widgets/dashboard/dashboard_data_widgets.dart';
 import '../ai/ai_home_card.dart';
 import '../ai/ai_store.dart';
 import '../ai/ai_live_page.dart';
+import '../garden/garden_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -210,6 +211,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         onOpen: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(builder: (_) => AiLivePage(controller: widget.controller)),
                         ),
+                      ),
+                    ),
+                  ],
+                  if (widget.aiStore != null) ...<Widget>[
+                    FadeSlideIn(
+                      delayMs: 100,
+                      child: SFSectionTitle(
+                        context.l10n.text('ผังสวน', 'Garden map'),
+                        action: context.l10n.text('เต็มจอ', 'Full screen'),
+                        onAction: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (pageContext) => GardenScreen(
+                              store: widget.store,
+                              sensorStore: widget.sensorStore,
+                              controller: widget.controller,
+                              ai: widget.aiStore!,
+                              onAdd: () {
+                                Navigator.of(pageContext).pop();
+                                widget.onNavigate(1);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    FadeSlideIn(
+                      delayMs: 130,
+                      child: GardenCard(
+                        key: const Key('home-garden'),
+                        store: widget.store,
+                        sensorStore: widget.sensorStore,
+                        controller: widget.controller,
+                        ai: widget.aiStore!,
+                        onAdd: () => widget.onNavigate(1),
                       ),
                     ),
                   ],
