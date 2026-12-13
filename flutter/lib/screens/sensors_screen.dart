@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/farm_controller.dart';
@@ -71,7 +72,7 @@ class _SensorReadingTile extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.all(18),
         leading: CircleAvatar(
-          child: Icon(connected ? Icons.sensors_rounded : Icons.sensors_off),
+          child: Icon(connected ? AppIcons.activity : Icons.sensors_off),
         ),
         title: Text(reading.name),
         subtitle: Text(subtitle),

@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -19,7 +20,7 @@ class CameraScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
           children: <Widget>[
             PageHeader(
-              icon: Icons.videocam_rounded,
+              icon: AppIcons.video,
               title: context.l10n.text('กล้อง', 'Cameras'),
               subtitle: context.l10n.text('ดูแปลงจากที่ไหนก็ได้', 'Watch your plots from anywhere'),
             ),
@@ -32,7 +33,7 @@ class CameraScreen extends StatelessWidget {
                     width: 72,
                     height: 72,
                     decoration: BoxDecoration(color: const Color(0xFFE8EEEA), borderRadius: BorderRadius.circular(24)),
-                    child: Icon(Icons.videocam_rounded, size: 36, color: theme.colorScheme.primary),
+                    child: Icon(AppIcons.video, size: 36, color: theme.colorScheme.primary),
                   ),
                   const SizedBox(height: 12),
                   Text(context.l10n.text('ยังไม่ได้เพิ่มกล้อง', 'No cameras yet'),

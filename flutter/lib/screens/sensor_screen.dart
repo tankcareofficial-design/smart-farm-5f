@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -107,7 +108,7 @@ class SensorScreen extends StatelessWidget {
                 IconButton(
                   tooltip: context.l10n.text('เพิ่มเซ็นเซอร์', 'Add sensor'),
                   onPressed: () => _openSetup(context),
-                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  icon: const Icon(AppIcons.circlePlus),
                 ),
               ],
             ),
@@ -120,7 +121,7 @@ class SensorScreen extends StatelessWidget {
                         Card(
                           key: const Key('sensor-controller-offline-banner'),
                           child: ListTile(
-                            leading: const Icon(Icons.wifi_off_rounded),
+                            leading: const Icon(AppIcons.wifiOff),
                             title: Text(context.l10n.text(
                               'กล่องควบคุมออฟไลน์',
                               'Controller offline',
@@ -141,7 +142,7 @@ class SensorScreen extends StatelessWidget {
                         ),
                         child: Row(
                           children: <Widget>[
-                            Icon(Icons.hub_rounded, color: colors.primary),
+                            Icon(AppIcons.network, color: colors.primary),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -193,7 +194,7 @@ class SensorScreen extends StatelessWidget {
                       ] else if (store.sensors.isEmpty) ...<Widget>[
                         Card(
                           child: ListTile(
-                            leading: const Icon(Icons.info_outline_rounded),
+                            leading: const Icon(AppIcons.info),
                             title: Text(
                               context.l10n.text(
                                 'ยังไม่มีข้อมูลเซ็นเซอร์จริง',
@@ -253,7 +254,7 @@ class SensorScreen extends StatelessWidget {
                                           context,
                                           existing: config,
                                         ),
-                                        icon: const Icon(Icons.edit_rounded),
+                                        icon: const Icon(AppIcons.pencil),
                                         label: Text(
                                           context.l10n.text(
                                             'แก้ไข/การต่อสาย',
@@ -266,7 +267,7 @@ class SensorScreen extends StatelessWidget {
                                     IconButton(
                                       onPressed: () => _delete(context, config),
                                       icon: const Icon(
-                                        Icons.delete_outline_rounded,
+                                        AppIcons.trash2,
                                       ),
                                     ),
                                   ],
@@ -312,7 +313,7 @@ class SensorScreen extends StatelessWidget {
                   ),
             floatingActionButton: FloatingActionButton.extended(
               onPressed: () => _openSetup(context),
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(AppIcons.plus),
               label: Text(context.l10n.text('เพิ่มเซ็นเซอร์', 'Add sensor')),
             ),
           );
@@ -324,17 +325,17 @@ class SensorScreen extends StatelessWidget {
   static IconData _iconFor(SensorType type) {
     switch (type) {
       case SensorType.temperature:
-        return Icons.thermostat_rounded;
+        return AppIcons.thermometer;
       case SensorType.humidity:
-        return Icons.water_drop_rounded;
+        return AppIcons.droplet;
       case SensorType.soilMoisture:
-        return Icons.grass_rounded;
+        return AppIcons.sprout;
       case SensorType.waterLevel:
-        return Icons.waves_rounded;
+        return AppIcons.waves;
       case SensorType.battery:
-        return Icons.battery_charging_full_rounded;
+        return AppIcons.batteryCharging;
       case SensorType.solar:
-        return Icons.solar_power_rounded;
+        return AppIcons.sun;
     }
   }
 }

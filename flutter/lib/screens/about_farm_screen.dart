@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_info.dart';
@@ -52,8 +53,8 @@ class AboutFarmScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             InfoRow(icon: Icons.apartment_rounded, label: t('ผู้ผลิต', 'Maker'), value: 'ElecBI-CEC'),
-            InfoRow(icon: Icons.person_rounded, label: t('ผู้พัฒนา', 'Developer'), value: 'RTPM'),
-            InfoRow(icon: Icons.eco_rounded, label: t('ผลิตภัณฑ์', 'Product'), value: 'Smart Farm+ · ESP32-S3'),
+            InfoRow(icon: AppIcons.user, label: t('ผู้พัฒนา', 'Developer'), value: 'RTPM'),
+            InfoRow(icon: AppIcons.leaf, label: t('ผลิตภัณฑ์', 'Product'), value: 'Smart Farm+ · ESP32-S3'),
             InfoRow(icon: Icons.tag_rounded, label: t('เวอร์ชันแอป', 'App version'),
                 value: 'v${AppInfo.version} (${AppInfo.buildNumber}) · ${AppInfo.edition}'),
             const InfoRow(icon: Icons.copyright_rounded, label: '©', value: '2026 ElecBI-CEC', last: true),

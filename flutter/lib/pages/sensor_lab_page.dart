@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -138,7 +139,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(ok ? Icons.check_circle_rounded : Icons.link_off_rounded,
+                  Icon(ok ? AppIcons.circleCheck : AppIcons.unlink,
                       size: 15, color: ok ? kLeaf : kRose),
                   const SizedBox(width: 4),
                   Text(ok ? _t('ทำงาน', 'Working') : _t('ไม่พบ', 'Not found'),
@@ -185,7 +186,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.cable_rounded, size: 18, color: context.mutedColor),
+                  Icon(AppIcons.cable, size: 18, color: context.mutedColor),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(wiring, style: TextStyle(color: context.titleColor, fontSize: 13, height: 1.45)),
@@ -220,7 +221,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Panel(
                 child: Row(children: [
-                  const Icon(Icons.cloud_off_rounded, color: kRose),
+                  const Icon(AppIcons.cloudOff, color: kRose),
                   const SizedBox(width: 10),
                   Expanded(child: Text(_error!, style: TextStyle(color: context.titleColor))),
                 ]),
@@ -230,7 +231,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
             GlowPanel(
               padding: const EdgeInsets.all(18),
               child: Row(children: [
-                const Icon(Icons.sensors_rounded, color: Colors.white, size: 34),
+                const Icon(AppIcons.activity, color: Colors.white, size: 34),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -244,7 +245,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
             ),
             const SizedBox(height: 14),
             _sensor(
-              icon: Icons.grass_rounded,
+              icon: AppIcons.sprout,
               color: kSoil,
               title: _t('ความชื้นดิน', 'Soil moisture'),
               ok: soil['pct'] is num,
@@ -261,7 +262,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
               delay: 40,
             ),
             _sensor(
-              icon: Icons.water_rounded,
+              icon: AppIcons.droplets,
               color: kWater,
               title: _t('ระดับน้ำในถัง', 'Tank level'),
               ok: water['ok'] == true,
@@ -278,7 +279,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
               delay: 80,
             ),
             _sensor(
-              icon: Icons.wb_sunny_rounded,
+              icon: AppIcons.sun,
               color: kSun,
               title: _t('ความเข้มแสง', 'Light'),
               ok: light['ok'] == true,
@@ -290,7 +291,7 @@ class _SensorLabPageState extends State<SensorLabPage> {
               delay: 120,
             ),
             _sensor(
-              icon: Icons.bolt_rounded,
+              icon: AppIcons.zap,
               color: kBerry,
               title: _t('แรงดันไฟ', 'Supply voltage'),
               ok: power['ok'] == true,

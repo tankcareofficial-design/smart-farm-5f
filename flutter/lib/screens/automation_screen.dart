@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
@@ -47,13 +48,13 @@ class _AutomationScreenState extends State<AutomationScreen> {
           IconButton(
             onPressed: _refresh,
             tooltip: 'โหลดข้อมูลใหม่',
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(AppIcons.refreshCw),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: c.connected && clockReady ? () => _create(context) : null,
-        icon: const Icon(Icons.add_rounded),
+        icon: const Icon(AppIcons.plus),
         label: const Text('เพิ่มตาราง'),
       ),
       body: RefreshIndicator(
@@ -124,7 +125,7 @@ class _ClockCard extends StatelessWidget {
             CircleAvatar(
               radius: 24,
               child: Icon(
-                ready ? Icons.schedule_rounded : Icons.schedule_outlined,
+                ready ? AppIcons.clock : Icons.schedule_outlined,
               ),
             ),
             const SizedBox(width: 12),
@@ -163,7 +164,7 @@ class _ClockCard extends StatelessWidget {
             IconButton.filledTonal(
               onPressed: controller.connected ? controller.syncClock : null,
               tooltip: 'ซิงค์จากเวลาของโทรศัพท์',
-              icon: const Icon(Icons.sync_rounded),
+              icon: const Icon(AppIcons.refreshCw),
             ),
           ],
         ),
@@ -282,7 +283,7 @@ class _RuleCard extends StatelessWidget {
                 Icon(
                   rule.running
                       ? Icons.play_circle_fill_rounded
-                      : Icons.schedule_rounded,
+                      : AppIcons.clock,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -342,12 +343,12 @@ class _RuleCard extends StatelessWidget {
                   onPressed: controller.emergencyLatched
                       ? null
                       : () => controller.testAutomationRule(rule.id),
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: const Icon(AppIcons.play),
                   label: const Text('ทดสอบ'),
                 ),
                 TextButton.icon(
                   onPressed: () => _confirmDelete(context),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(AppIcons.trash2),
                   label: const Text('ลบ'),
                 ),
               ],
@@ -457,7 +458,7 @@ class _AutomationRuleEditorScreenState
           contentPadding: EdgeInsets.zero,
           title: const Text('เวลาเริ่ม'),
           subtitle: Text(time.format(context)),
-          trailing: const Icon(Icons.schedule_rounded),
+          trailing: const Icon(AppIcons.clock),
           onTap: () async {
             final value = await showTimePicker(
               context: context,
@@ -506,7 +507,7 @@ class _AutomationRuleEditorScreenState
         const SizedBox(height: 24),
         FilledButton.icon(
           onPressed: days.isEmpty ? null : _save,
-          icon: const Icon(Icons.check_rounded),
+          icon: const Icon(AppIcons.check),
           label: const Text('บันทึกตาราง'),
         ),
       ],

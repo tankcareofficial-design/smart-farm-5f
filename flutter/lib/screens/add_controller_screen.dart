@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -254,7 +255,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
     switch (step) {
       case AddStep.prepare:
         return _layout(
-          art: const FriendlyPulse(icon: Icons.power_rounded),
+          art: const FriendlyPulse(icon: AppIcons.power),
           title: _t('เสียบปลั๊กกล่องควบคุม', 'Plug in the controller'),
           body: _t(
             'เสียบปลั๊กกล่อง แล้วรอประมาณ 1 นาทีให้กล่องพร้อมใช้งาน\nควรวางกล่องให้อยู่ใกล้เราเตอร์ Wi-Fi บ้าน',
@@ -264,7 +265,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
             BigButton(
               key: const Key('add_start'),
               label: _t('กล่องพร้อมแล้ว ถัดไป', 'The box is ready, next'),
-              icon: Icons.arrow_forward_rounded,
+              icon: AppIcons.arrowRight,
               onPressed: _flow.prepareAccount,
             ),
           ],
@@ -284,7 +285,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
               BigButton(
                 key: const Key('add_retry_account'),
                 label: _t('ลองอีกครั้ง', 'Try again'),
-                icon: Icons.refresh_rounded,
+                icon: AppIcons.refreshCw,
                 onPressed: _flow.prepareAccount,
               ),
           ],
@@ -308,10 +309,10 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
           middle: [
             const SizedBox(height: 18),
             if (manual) ...[
-              _infoRow(Icons.wifi_rounded, _t('ชื่อ Wi-Fi', 'Wi-Fi name'), 'SmartFarm-xxxxxx'),
+              _infoRow(AppIcons.wifi, _t('ชื่อ Wi-Fi', 'Wi-Fi name'), 'SmartFarm-xxxxxx'),
               const SizedBox(height: 10),
               _infoRow(
-                Icons.key_rounded,
+                AppIcons.keyRound,
                 _t('รหัสผ่าน', 'Password'),
                 'smartfarm123',
                 copy: true,
@@ -347,7 +348,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
             if (_flow.findTries >= 15 && manual) ...[
               const SizedBox(height: 16),
               FriendlyNotice(
-                icon: Icons.lightbulb_outline_rounded,
+                icon: AppIcons.lightbulb,
                 text: _t(
                   'ยังไม่พบกล่อง หากโทรศัพท์ถามว่า "Wi-Fi นี้ไม่มีอินเทอร์เน็ต" กรุณาเลือก "ใช้ต่อ" หรือ "เชื่อมต่อต่อไป"',
                   'Still looking. If the phone says "No internet", choose "Stay connected".',
@@ -358,7 +359,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
         );
       case AddStep.chooseWifi:
         return _layout(
-          art: const FriendlyPulse(icon: Icons.home_rounded, size: 120),
+          art: const FriendlyPulse(icon: AppIcons.house, size: 120),
           title: _t('เลือก Wi-Fi บ้าน', 'Choose your home Wi-Fi'),
           body: _t(
             'เลือก Wi-Fi ที่ต้องการให้กล่องใช้งาน',
@@ -374,14 +375,14 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
               outlined: true,
               busy: _flow.busy,
               label: _t('ค้นหา Wi-Fi อีกครั้ง', 'Search again'),
-              icon: Icons.refresh_rounded,
+              icon: AppIcons.refreshCw,
               onPressed: _flow.rescan,
             ),
           ],
         );
       case AddStep.password:
         return _layout(
-          art: const FriendlyPulse(icon: Icons.lock_rounded, size: 120),
+          art: const FriendlyPulse(icon: AppIcons.lock, size: 120),
           title: _t('ใส่รหัส Wi-Fi บ้าน', 'Enter the Wi-Fi password'),
           body: _flow.ssid,
           middle: [
@@ -390,7 +391,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
               key: const Key('add_wifi_pass'),
               controller: _password,
               label: _t('รหัสผ่าน Wi-Fi', 'Wi-Fi password'),
-              icon: Icons.key_rounded,
+              icon: AppIcons.keyRound,
               obscure: _hide,
               onToggleObscure: () => setState(() => _hide = !_hide),
               onSubmitted: (_) => _flow.connect(_password.text),
@@ -400,7 +401,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
             BigButton(
               key: const Key('add_connect'),
               label: _t('เชื่อมต่อ', 'Connect'),
-              icon: Icons.check_rounded,
+              icon: AppIcons.check,
               onPressed: () => _flow.connect(_password.text),
             ),
             const SizedBox(height: 10),
@@ -424,7 +425,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
         );
       case AddStep.backHome:
         return _layout(
-          art: const FriendlyPulse(icon: Icons.wifi_rounded),
+          art: const FriendlyPulse(icon: AppIcons.wifi),
           title: _t('กลับไปใช้ Wi-Fi บ้าน', 'Switch back to home Wi-Fi'),
           body: _t(
             'กล่องเชื่อม Wi-Fi บ้านแล้ว\nโทรศัพท์จะกลับไปใช้ Wi-Fi บ้านเอง รอสักครู่ แอปจะทำขั้นตอนสุดท้ายให้เอง\nหากไม่กลับ ให้เปิด Wi-Fi บ้านหรืออินเทอร์เน็ตมือถือด้วยตนเอง',
@@ -472,14 +473,14 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
               key: const Key('add_name'),
               controller: _name,
               label: _t('ชื่อกล่อง เช่น แปลงผักหลังบ้าน', 'Name, e.g. Backyard garden'),
-              icon: Icons.edit_rounded,
+              icon: AppIcons.pencil,
             ),
           ],
           actions: [
             BigButton(
               key: const Key('add_finish'),
               label: _t('เสร็จสิ้น', 'Done'),
-              icon: Icons.check_rounded,
+              icon: AppIcons.check,
               onPressed: _finish,
             ),
           ],
@@ -542,7 +543,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
 
   Widget _wifiTile(WifiNetwork n) {
     final bars = n.rssi >= -60
-        ? Icons.wifi_rounded
+        ? AppIcons.wifi
         : n.rssi >= -75
         ? Icons.wifi_2_bar_rounded
         : Icons.wifi_1_bar_rounded;
@@ -569,8 +570,8 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
                     style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                   ),
                 ),
-                if (n.secure) const Icon(Icons.lock_outline_rounded),
-                const Icon(Icons.chevron_right_rounded, size: 28),
+                if (n.secure) const Icon(AppIcons.lock),
+                const Icon(AppIcons.chevronRight, size: 28),
               ],
             ),
           ),
@@ -591,7 +592,7 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
             transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
             child: done
                 ? const Icon(
-                    Icons.check_circle_rounded,
+                    AppIcons.circleCheck,
                     key: ValueKey('done'),
                     color: SFColors.primary,
                     size: 32,

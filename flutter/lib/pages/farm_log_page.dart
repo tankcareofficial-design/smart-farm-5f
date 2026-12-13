@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -182,7 +183,7 @@ class _FarmLogPageState extends State<FarmLogPage> {
                               Icon(
                                 info!.available
                                     ? Icons.fiber_manual_record_rounded
-                                    : Icons.error_outline_rounded,
+                                    : AppIcons.circleAlert,
                                 color: info.available
                                     ? theme.colorScheme.primary
                                     : theme.colorScheme.error,
@@ -217,7 +218,7 @@ class _FarmLogPageState extends State<FarmLogPage> {
               onPressed: _loading || _error != null || _progress != null
                   ? null
                   : _download,
-              icon: const Icon(Icons.download_rounded),
+              icon: const Icon(AppIcons.download),
               label: Text(_t('ดาวน์โหลดไฟล์ CSV', 'Download CSV')),
             ),
             const SizedBox(height: 8),
@@ -225,7 +226,7 @@ class _FarmLogPageState extends State<FarmLogPage> {
               onPressed: _loading || _error != null || _progress != null
                   ? null
                   : _clear,
-              icon: const Icon(Icons.delete_outline_rounded),
+              icon: const Icon(AppIcons.trash2),
               label: Text(_t('ล้างข้อมูลในกล่อง', 'Clear data in the box')),
             ),
           ],

@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -230,7 +231,7 @@ class DevicesScreen extends StatelessWidget {
                 ? null
                 : FloatingActionButton.extended(
                     onPressed: () => _showDeviceDialog(context),
-                    icon: const Icon(Icons.add_rounded),
+                    icon: const Icon(AppIcons.plus),
                     label: Text(
                       context.l10n.text('เพิ่มอุปกรณ์', 'Add device'),
                     ),
@@ -394,7 +395,7 @@ class _EmptyDeviceView extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.electrical_services_rounded,
+                AppIcons.plug,
                 size: 45,
                 color: Theme.of(context).colorScheme.primary,
               ),
@@ -418,7 +419,7 @@ class _EmptyDeviceView extends StatelessWidget {
             const SizedBox(height: 22),
             FilledButton.icon(
               onPressed: onAddPressed,
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(AppIcons.plus),
               label: Text(
                 context.l10n.text('เพิ่มอุปกรณ์แรก', 'Add first device'),
               ),
@@ -461,7 +462,7 @@ class _ControllerStatusBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            isError ? Icons.error_outline_rounded : Icons.cloud_off_rounded,
+            isError ? AppIcons.circleAlert : AppIcons.cloudOff,
             color: color,
           ),
           const SizedBox(width: 10),
@@ -482,7 +483,7 @@ class _ControllerStatusBanner extends StatelessWidget {
           if (onDismiss != null)
             IconButton(
               onPressed: onDismiss,
-              icon: const Icon(Icons.close_rounded),
+              icon: const Icon(AppIcons.x),
               tooltip: context.l10n.text('ปิด', 'Dismiss'),
             ),
         ],

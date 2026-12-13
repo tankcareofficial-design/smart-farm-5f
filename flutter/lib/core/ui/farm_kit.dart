@@ -2,6 +2,7 @@
 /// พื้นหลังไล่สี + การ์ดขาวเงานุ่ม + แถบเมนูลอย + เมนูกลุ่มแบบไอคอนสี
 library;
 
+import 'app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -281,7 +282,7 @@ class PageHeader extends StatelessWidget {
               gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: kHeroGradient),
               boxShadow: <BoxShadow>[BoxShadow(color: kLeaf.withValues(alpha: .28), blurRadius: 14, offset: const Offset(0, 6))],
             ),
-            child: Icon(icon ?? Icons.eco_rounded, color: Colors.white, size: 28),
+            child: Icon(icon ?? AppIcons.leaf, color: Colors.white, size: 28),
           );
     return Row(children: <Widget>[
       tile,
@@ -387,7 +388,7 @@ class MenuRow extends StatelessWidget {
                         style: TextStyle(
                             color: badgeOn ? kLeaf : context.mutedColor, fontSize: 12.5, fontWeight: FontWeight.w800)),
                   ),
-                trailing ?? Icon(Icons.chevron_right_rounded, color: context.mutedColor.withValues(alpha: .7)),
+                trailing ?? Icon(AppIcons.chevronRight, color: context.mutedColor.withValues(alpha: .7)),
               ]),
             ),
           ),
@@ -446,7 +447,7 @@ class SubPage extends StatelessWidget {
                 Row(children: <Widget>[
                   IconButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(Icons.arrow_back_rounded, color: context.titleColor),
+                    icon: Icon(AppIcons.arrowLeft, color: context.titleColor),
                   ),
                   const SizedBox(width: 4),
                   Expanded(

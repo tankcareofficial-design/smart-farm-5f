@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -265,7 +266,7 @@ class _AccountScreenState extends State<AccountScreen> {
           children: [
             if (!auth.available)
               _note(
-                Icons.cloud_off_rounded,
+                AppIcons.cloudOff,
                 _t(
                   'ระบบบัญชียังไม่เปิดใช้ในแอปนี้ คุณยังควบคุมกล่องผ่าน Wi-Fi ของกล่องได้ตามปกติโดยไม่ต้องล็อกอิน',
                   'Accounts are not enabled in this build. You can still control the controller over its Wi-Fi without signing in.',
@@ -339,7 +340,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.verified_rounded, color: Colors.white, size: 15),
+                    const Icon(AppIcons.badgeCheck, color: Colors.white, size: 15),
                     const SizedBox(width: 5),
                     Text(_t('เข้าสู่ระบบอยู่', 'Signed in'),
                         style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
@@ -355,13 +356,13 @@ class _AccountScreenState extends State<AccountScreen> {
     Panel(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       child: Column(children: [
-        InfoRow(icon: Icons.person_rounded, label: _t('ชื่อที่แสดง', 'Display name'),
+        InfoRow(icon: AppIcons.user, label: _t('ชื่อที่แสดง', 'Display name'),
             value: u.name.isEmpty ? '-' : u.name),
         if (u.email.isNotEmpty)
           InfoRow(icon: Icons.mail_rounded, label: _t('อีเมล', 'Email'), value: u.email),
         if (u.phone.isNotEmpty)
-          InfoRow(icon: Icons.phone_iphone_rounded, label: _t('เบอร์โทร', 'Phone'), value: u.phone),
-        InfoRow(icon: Icons.login_rounded, label: _t('เข้าสู่ระบบด้วย', 'Signed in with'), value: _method(u)),
+          InfoRow(icon: AppIcons.smartphone, label: _t('เบอร์โทร', 'Phone'), value: u.phone),
+        InfoRow(icon: AppIcons.logIn, label: _t('เข้าสู่ระบบด้วย', 'Signed in with'), value: _method(u)),
         InfoRow(
           icon: Icons.fingerprint_rounded,
           label: _t('รหัสบัญชี', 'Account ID'),
@@ -377,14 +378,14 @@ class _AccountScreenState extends State<AccountScreen> {
         color: kTeal,
         title: _t('ดูและสั่งฟาร์มจากนอกบ้าน', 'Reach your farm from anywhere'),
         subtitle: _t('ผ่านอินเทอร์เน็ต เมื่อกล่องผูกกับบัญชีนี้แล้ว', 'Over the internet once the box is linked'),
-        trailing: const Icon(Icons.check_circle_rounded, color: kLeafBright),
+        trailing: const Icon(AppIcons.circleCheck, color: kLeafBright),
       ),
       MenuRow(
         icon: Icons.cloud_done_rounded,
         color: kWater,
         title: _t('สำรองรายการอุปกรณ์', 'Back up your device list'),
         subtitle: _t('เปลี่ยนโทรศัพท์แล้วกู้คืนได้', 'Restore it on a new phone'),
-        trailing: const Icon(Icons.check_circle_rounded, color: kLeafBright),
+        trailing: const Icon(AppIcons.circleCheck, color: kLeafBright),
         last: true,
       ),
     ]),
@@ -500,12 +501,12 @@ class _AccountScreenState extends State<AccountScreen> {
               onSubmitted: (_) => _submit(auth),
               decoration: InputDecoration(
                 labelText: _t('รหัสผ่าน', 'Password'),
-                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                prefixIcon: const Icon(AppIcons.lock),
                 suffixIcon: IconButton(
                   icon: Icon(
                     _hide
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
+                        ? AppIcons.eye
+                        : AppIcons.eyeOff,
                   ),
                   onPressed: () => setState(() => _hide = !_hide),
                 ),
@@ -544,7 +545,7 @@ class _AccountScreenState extends State<AccountScreen> {
     ),
     const SizedBox(height: 12),
     _note(
-      Icons.info_outline_rounded,
+      AppIcons.info,
       _t(
         'ใช้งานแอปและควบคุมกล่องได้ครบโดยไม่ต้องล็อกอิน การล็อกอินมีไว้สำรองรายการอุปกรณ์เท่านั้น',
         'The app and controller work fully without an account. Sign in only to back up your device list.',
@@ -571,7 +572,7 @@ class AccountAvatar extends StatelessWidget {
     ),
     alignment: Alignment.center,
     child: name.isEmpty
-        ? Icon(Icons.person_rounded, color: Colors.white, size: size * .54)
+        ? Icon(AppIcons.user, color: Colors.white, size: size * .54)
         : Text(
             name.characters.first.toUpperCase(),
             style: TextStyle(color: Colors.white, fontSize: size * .42, fontWeight: FontWeight.w900),
@@ -627,7 +628,7 @@ class AccountHeroCard extends StatelessWidget {
                     style: const TextStyle(color: kLeaf, fontWeight: FontWeight.w900, fontSize: 12.5)),
               )
             else
-              const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              const Icon(AppIcons.chevronRight, color: Colors.white),
           ]),
         );
       },

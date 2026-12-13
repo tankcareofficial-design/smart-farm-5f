@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -235,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
             ),
-            icon: const Icon(Icons.account_circle_rounded),
+            icon: const Icon(AppIcons.circleUser),
           ),
           const SizedBox(width: 6),
         ],
@@ -243,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('home_add'),
         onPressed: _add,
-        icon: const Icon(Icons.add_rounded, size: 30),
+        icon: const Icon(AppIcons.plus, size: 30),
         label: Text(
           _t('เพิ่มกล่อง', 'Add box'),
           style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
@@ -256,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _centered([
-                    const FriendlyPulse(icon: Icons.wifi_off_rounded, color: SFColors.warning, ripple: false),
+                    const FriendlyPulse(icon: AppIcons.wifiOff, color: SFColors.warning, ripple: false),
                     Text(
                       _t(
                         'ยังโหลดข้อมูลไม่ได้\nกรุณาตรวจสอบอินเทอร์เน็ตของโทรศัพท์',
@@ -273,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final list = snap.data!;
                 if (list.isEmpty) {
                   return _centered([
-                    const FriendlyPulse(icon: Icons.eco_rounded),
+                    const FriendlyPulse(icon: AppIcons.leaf),
                     Text(
                       _t('ยังไม่มีกล่องควบคุม', 'No controller yet'),
                       key: const Key('home_empty'),
@@ -398,7 +399,7 @@ class FarmCard extends StatelessWidget {
                       color: SFColors.primary.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(Icons.yard_rounded, color: SFColors.primary, size: 32),
+                    child: const Icon(AppIcons.sprout, color: SFColors.primary, size: 32),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -467,7 +468,7 @@ class FarmCard extends StatelessWidget {
                   child: FriendlyNotice(
                     key: Key('farm_emergency_${d.id}'),
                     error: true,
-                    icon: Icons.warning_amber_rounded,
+                    icon: AppIcons.triangleAlert,
                     text: t(
                       'หยุดฉุกเฉินอยู่ อุปกรณ์ทั้งหมดถูกปิด',
                       'Emergency stop is on. All outputs are off.',
@@ -480,9 +481,9 @@ class FarmCard extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 12),
                 child: Row(
                   children: [
-                    _Metric(icon: Icons.water_drop_rounded, color: SFColors.info, label: t('ดิน', 'Soil'), value: val(d.soil, '%')),
-                    _Metric(icon: Icons.thermostat_rounded, color: SFColors.warning, label: t('อุณหภูมิ', 'Temp'), value: val(d.temp, '°')),
-                    _Metric(icon: Icons.cloud_rounded, color: SFColors.secondary, label: t('อากาศชื้น', 'Humidity'), value: val(d.hum, '%')),
+                    _Metric(icon: AppIcons.droplet, color: SFColors.info, label: t('ดิน', 'Soil'), value: val(d.soil, '%')),
+                    _Metric(icon: AppIcons.thermometer, color: SFColors.warning, label: t('อุณหภูมิ', 'Temp'), value: val(d.temp, '°')),
+                    _Metric(icon: AppIcons.cloud, color: SFColors.secondary, label: t('อากาศชื้น', 'Humidity'), value: val(d.hum, '%')),
                   ],
                 ),
               ),
@@ -490,7 +491,7 @@ class FarmCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    onCount > 0 ? Icons.power_rounded : Icons.power_off_rounded,
+                    onCount > 0 ? AppIcons.power : AppIcons.powerOff,
                     color: onCount > 0 ? SFColors.success : scheme.outline,
                   ),
                   const SizedBox(width: 6),
@@ -507,7 +508,7 @@ class FarmCard extends StatelessWidget {
                     t('แตะเพื่อควบคุม', 'Tap to control'),
                     style: TextStyle(fontSize: 15, color: scheme.primary, fontWeight: FontWeight.w700),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: scheme.primary),
+                  Icon(AppIcons.chevronRight, color: scheme.primary),
                   const SizedBox(width: 8),
                 ],
               ),

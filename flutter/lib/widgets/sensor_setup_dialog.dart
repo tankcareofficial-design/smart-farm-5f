@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -153,7 +154,7 @@ class _SensorSetupDialogState extends State<SensorSetupDialog> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(AppIcons.x),
                     ),
                   ],
                 ),
@@ -232,7 +233,7 @@ class _SensorSetupDialogState extends State<SensorSetupDialog> {
                       Row(
                         children: <Widget>[
                           Icon(
-                            Icons.cable_rounded,
+                            AppIcons.cable,
                             color: colors.onPrimaryContainer,
                           ),
                           const SizedBox(width: 8),

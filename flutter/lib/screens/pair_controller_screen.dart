@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../models/controller_candidate.dart';
@@ -42,7 +43,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         title: Text(_text('จับคู่กล่องควบคุม', 'Pair Controller')),
         leading: IconButton(
           onPressed: _handleBack,
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(AppIcons.arrowLeft),
         ),
       ),
       body: SafeArea(
@@ -180,7 +181,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         const Spacer(),
         FilledButton.icon(
           onPressed: _store.busy ? null : _store.startSearch,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: const Icon(AppIcons.refreshCw),
           label: Text(_text('ลองเชื่อมต่ออีกครั้ง', 'Try again')),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
         ),
@@ -219,7 +220,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
               return Card(
                 margin: EdgeInsets.zero,
                 child: ListTile(
-                  leading: const Icon(Icons.wifi_rounded),
+                  leading: const Icon(AppIcons.wifi),
                   title: Text(
                     wifi.ssid,
                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -235,7 +236,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
                             'Open • ${wifi.rssi} dBm',
                           ),
                   ),
-                  trailing: const Icon(Icons.lock_outline_rounded),
+                  trailing: const Icon(AppIcons.lock),
                   onTap: () => _store.selectWifi(wifi.ssid),
                 ),
               );
@@ -245,7 +246,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: _store.busy ? null : _store.rescanWifi,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: const Icon(AppIcons.refreshCw),
           label: Text(_text('สแกน Wi-Fi ใหม่', 'Scan again')),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(50),
@@ -288,8 +289,8 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
               },
               icon: Icon(
                 _hidePassword
-                    ? Icons.visibility_rounded
-                    : Icons.visibility_off_rounded,
+                    ? AppIcons.eye
+                    : AppIcons.eyeOff,
               ),
             ),
             border: const OutlineInputBorder(),
@@ -308,7 +309,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
         const Spacer(),
         FilledButton.icon(
           onPressed: _connectIfValid,
-          icon: const Icon(Icons.link_rounded),
+          icon: const Icon(AppIcons.link),
           label: Text(_text('เชื่อมต่อ', 'Connect')),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
         ),
@@ -374,7 +375,7 @@ class _PairControllerScreenState extends State<PairControllerScreen> {
             shape: BoxShape.circle,
           ),
           child: const Icon(
-            Icons.check_rounded,
+            AppIcons.check,
             color: Color(0xFF2E7D32),
             size: 64,
           ),

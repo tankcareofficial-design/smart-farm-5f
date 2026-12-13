@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
@@ -37,7 +38,7 @@ class DeviceTypePreset {
 const List<DeviceTypePreset> kDevicePresets = <DeviceTypePreset>[
   DeviceTypePreset(
     type: OutputDeviceType.pump,
-    icon: Icons.water_drop_rounded,
+    icon: AppIcons.droplet,
     th: 'ปั๊มรดน้ำ',
     en: 'Watering pump',
     autoTh: 'รดน้ำทุกเช้า 06:00 นาน 5 นาที',
@@ -46,7 +47,7 @@ const List<DeviceTypePreset> kDevicePresets = <DeviceTypePreset>[
   ),
   DeviceTypePreset(
     type: OutputDeviceType.fogger,
-    icon: Icons.cloud_rounded,
+    icon: AppIcons.cloud,
     th: 'พ่นหมอก',
     en: 'Mister',
     autoTh: 'พ่นเองเมื่อร้อนและอากาศแห้ง งดเมื่อชื้นมาก',
@@ -55,7 +56,7 @@ const List<DeviceTypePreset> kDevicePresets = <DeviceTypePreset>[
   ),
   DeviceTypePreset(
     type: OutputDeviceType.fan,
-    icon: Icons.air_rounded,
+    icon: AppIcons.wind,
     th: 'พัดลม',
     en: 'Fan',
     autoTh: 'เปิดช่วงร้อน 11:00–15:00',
@@ -64,7 +65,7 @@ const List<DeviceTypePreset> kDevicePresets = <DeviceTypePreset>[
   ),
   DeviceTypePreset(
     type: OutputDeviceType.light,
-    icon: Icons.lightbulb_rounded,
+    icon: AppIcons.lightbulb,
     th: 'ไฟ',
     en: 'Light',
     autoTh: 'เปิดตอนเย็น 18:00–22:00',
@@ -80,7 +81,7 @@ const List<DeviceTypePreset> kDevicePresets = <DeviceTypePreset>[
     autoEn: 'Open every morning at 06:00 for 5 minutes',
     schedule: DeviceScheduleConfig(enabled: true, hour: 6, minute: 0, endHour: 6, endMinute: 5),
   ),
-  DeviceTypePreset(type: OutputDeviceType.custom, icon: Icons.power_rounded, th: 'อื่นๆ', en: 'Other'),
+  DeviceTypePreset(type: OutputDeviceType.custom, icon: AppIcons.power, th: 'อื่นๆ', en: 'Other'),
 ];
 
 DeviceTypePreset presetFor(OutputDeviceType type) =>
@@ -209,7 +210,7 @@ class _AddDeviceSheetState extends State<AddDeviceSheet> {
               if (_step > 0)
                 IconButton(
                   onPressed: _saving ? null : () => setState(() => _step--),
-                  icon: const Icon(Icons.arrow_back_rounded),
+                  icon: const Icon(AppIcons.arrowLeft),
                 ),
               Expanded(
                 child: Text(
@@ -365,7 +366,7 @@ class _AddDeviceSheetState extends State<AddDeviceSheet> {
         ],
         _modeCard(theme,
             key: const ValueKey('mode-manual'),
-            icon: Icons.touch_app_rounded,
+            icon: AppIcons.pointer,
             title: _t('กดเปิด-ปิดเอง', 'I will switch it myself'),
             sub: _t('กดปุ่มบนหน้าหลักครั้งเดียว', 'One tap on the home screen'),
             onTap: () => _finish(false)),

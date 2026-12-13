@@ -1,3 +1,5 @@
+import '../../core/ui/app_icons.dart';
+import '../../home/friendly_text.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
@@ -82,7 +84,7 @@ class DashboardHeroCard extends StatelessWidget {
                   borderRadius: SFRadius.medium,
                 ),
                 child: const Icon(
-                  Icons.eco_rounded,
+                  AppIcons.leaf,
                   color: Color(0xFF9BE7A9),
                   size: 26,
                 ),
@@ -165,22 +167,22 @@ class DashboardHeroCard extends StatelessWidget {
               runSpacing: 8,
               children: <Widget>[
                 _CompactMetric(
-                  icon: Icons.power_rounded,
+                  icon: AppIcons.power,
                   value: '${state.activeDevices}/${state.totalDevices}',
                   label: context.l10n.text('อุปกรณ์ทำงาน', 'Devices on'),
                 ),
                 _CompactMetric(
-                  icon: Icons.thermostat_rounded,
+                  icon: AppIcons.thermometer,
                   value: temperature == null ? '--' : '${temperature!.toStringAsFixed(1)} °C',
                   label: context.l10n.text('อุณหภูมิ', 'Temperature'),
                 ),
                 _CompactMetric(
-                  icon: Icons.water_drop_outlined,
+                  icon: AppIcons.droplet,
                   value: humidity == null ? '--' : '${humidity!.round()} %',
                   label: context.l10n.text('ความชื้นอากาศ', 'Air humidity'),
                 ),
                 _CompactMetric(
-                  icon: Icons.grass_rounded,
+                  icon: AppIcons.sprout,
                   value: soil == null ? '--' : '${soil!.round()} %',
                   label: context.l10n.text('ความชื้นดิน', 'Soil moisture'),
                 ),
@@ -192,22 +194,22 @@ class DashboardHeroCard extends StatelessWidget {
             runSpacing: 8,
             children: <Widget>[
               _CompactMetric(
-                icon: Icons.power_rounded,
+                icon: AppIcons.power,
                 value: '${state.activeDevices}/${state.totalDevices}',
                 label: context.l10n.text('อุปกรณ์ทำงาน', 'Active devices'),
               ),
               _CompactMetric(
-                icon: Icons.sensors_rounded,
+                icon: AppIcons.activity,
                 value: '${state.enabledSensors}/${state.totalSensors}',
                 label: context.l10n.text('เซ็นเซอร์', 'Sensors'),
               ),
               _CompactMetric(
-                icon: Icons.electrical_services_rounded,
+                icon: AppIcons.plug,
                 value: relayText,
                 label: context.l10n.text('ฮาร์ดแวร์', 'Hardware'),
               ),
               _CompactMetric(
-                icon: Icons.wifi_rounded,
+                icon: AppIcons.wifi,
                 value: state.wifiRssi == null
                     ? '-- dBm'
                     : '${state.wifiRssi} dBm',
@@ -405,7 +407,7 @@ class FarmHealthCard extends StatelessWidget {
                   color: color.withValues(alpha: .12),
                   borderRadius: SFRadius.medium,
                 ),
-                child: Icon(Icons.health_and_safety_rounded, color: color),
+                child: Icon(AppIcons.shieldCheck, color: color),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -518,7 +520,7 @@ class DashboardAlertCard extends StatelessWidget {
             children: <Widget>[
               Icon(
                 hasAlerts
-                    ? Icons.notifications_active_rounded
+                    ? AppIcons.bellRing
                     : Icons.notifications_none_rounded,
                 color: hasAlerts ? SFColors.warning : SFColors.success,
               ),
@@ -548,7 +550,7 @@ class DashboardAlertCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         const Icon(
-                          Icons.warning_amber_rounded,
+                          AppIcons.triangleAlert,
                           size: 18,
                           color: SFColors.warning,
                         ),
@@ -575,10 +577,10 @@ class DashboardAlertCard extends StatelessWidget {
                       children: <Widget>[
                         Icon(
                           event.severity == FarmEventSeverity.critical
-                              ? Icons.error_rounded
+                              ? AppIcons.circleAlert
                               : event.severity == FarmEventSeverity.warning
-                              ? Icons.warning_amber_rounded
-                              : Icons.history_rounded,
+                              ? AppIcons.triangleAlert
+                              : AppIcons.history,
                           size: 16,
                           color: event.severity == FarmEventSeverity.critical
                               ? SFColors.danger
@@ -589,7 +591,7 @@ class DashboardAlertCard extends StatelessWidget {
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            event.message,
+                            friendlyEventText(event.message, thai: Localizations.localeOf(context).languageCode == 'th'),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: SFTextStyles.caption,
@@ -602,7 +604,7 @@ class DashboardAlertCard extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(
-            status,
+            friendlyStatusText(status, thai: Localizations.localeOf(context).languageCode == 'th'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: SFTextStyles.caption,
@@ -667,7 +669,7 @@ class ProjectCreditCard extends StatelessWidget {
   Widget build(BuildContext context) => SFCard(
     child: Column(
       children: <Widget>[
-        const Icon(Icons.eco_rounded, color: SFColors.primary, size: 28),
+        const Icon(AppIcons.leaf, color: SFColors.primary, size: 28),
         const SizedBox(height: 6),
         const Text('RTPM • ElecBI-CEC', style: SFTextStyles.title),
         const SizedBox(height: 2),
@@ -741,8 +743,8 @@ class _HealthChip extends StatelessWidget {
             factor.status == null
                 ? Icons.remove_circle_outline
                 : factor.status!
-                ? Icons.check_circle_rounded
-                : Icons.warning_amber_rounded,
+                ? AppIcons.circleCheck
+                : AppIcons.triangleAlert,
             size: 14,
             color: color,
           ),

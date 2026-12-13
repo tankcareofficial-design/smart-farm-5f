@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 class SettingsTile extends StatelessWidget {
@@ -70,7 +71,7 @@ class SettingsTile extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               trailing ??
-                  Icon(Icons.chevron_right_rounded, color: secondaryTextColor),
+                  Icon(AppIcons.chevronRight, color: secondaryTextColor),
             ],
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_farm/core/ui/app_icons.dart';
 import 'package:smart_farm/screens/account_screen.dart';
 import 'package:smart_farm/services/auth_scope.dart';
 import 'package:smart_farm/services/auth_service.dart';
@@ -50,7 +51,7 @@ void main() {
   testWidgets('no Firebase: shows offline note, app still usable', (t) async {
     await t.pumpWidget(_host(NoAuthService()));
     expect(find.byKey(const Key('acct_submit')), findsNothing);
-    expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+    expect(find.byIcon(AppIcons.cloudOff), findsOneWidget);
   });
 
   testWidgets('wrong password shows error, right password signs in', (t) async {

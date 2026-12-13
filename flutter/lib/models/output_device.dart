@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 enum OutputDeviceType { pump, valve, fan, light, fogger, custom }
@@ -211,12 +212,12 @@ class OutputDevice {
     ),
   );
   IconData get icon => switch (type) {
-    OutputDeviceType.pump => Icons.water_rounded,
-    OutputDeviceType.valve => Icons.water_drop_rounded,
-    OutputDeviceType.fan => Icons.air_rounded,
-    OutputDeviceType.light => Icons.lightbulb_rounded,
-    OutputDeviceType.fogger => Icons.foggy,
-    OutputDeviceType.custom => Icons.electrical_services_rounded,
+    OutputDeviceType.pump => AppIcons.droplets,
+    OutputDeviceType.valve => AppIcons.droplet,
+    OutputDeviceType.fan => AppIcons.wind,
+    OutputDeviceType.light => AppIcons.lightbulb,
+    OutputDeviceType.fogger => AppIcons.cloudFog,
+    OutputDeviceType.custom => AppIcons.plug,
   };
   String get typeName => switch (type) {
     OutputDeviceType.pump => 'ปั๊มน้ำ',

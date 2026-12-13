@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -154,7 +155,7 @@ class GraphsScreenState extends State<GraphsScreen> {
                 children: <Widget>[
                   FadeSlideIn(
                     child: PageHeader(
-                      icon: Icons.insights_rounded,
+                      icon: AppIcons.trendingUp,
                       title: _t('กราฟ', 'Charts'),
                       subtitle: _t('ดูย้อนหลังว่าสวนเป็นอย่างไร ใช้น้ำ-ไฟไปเท่าไร', 'How the garden did, and what it used'),
                     ),
@@ -163,8 +164,8 @@ class GraphsScreenState extends State<GraphsScreen> {
                   SegmentedButton<int>(
                     showSelectedIcon: false,
                     segments: <ButtonSegment<int>>[
-                      ButtonSegment<int>(value: 0, icon: const Icon(Icons.thermostat_rounded), label: Text(_t('สภาพแวดล้อม', 'Environment'))),
-                      ButtonSegment<int>(value: 1, icon: const Icon(Icons.water_drop_rounded), label: Text(_t('น้ำ-ไฟ', 'Water & power'))),
+                      ButtonSegment<int>(value: 0, icon: const Icon(AppIcons.thermometer), label: Text(_t('สภาพแวดล้อม', 'Environment'))),
+                      ButtonSegment<int>(value: 1, icon: const Icon(AppIcons.droplet), label: Text(_t('น้ำ-ไฟ', 'Water & power'))),
                     ],
                     selected: <int>{_view},
                     onSelectionChanged: (s) => setState(() => _view = s.first),
@@ -195,7 +196,7 @@ class GraphsScreenState extends State<GraphsScreen> {
                         Text(_t('กำลังดึงข้อมูลจากกล่อง…', 'Loading from the box…'), style: theme.textTheme.bodySmall),
                       ]),
                     ),
-                  if (_error != null) _note(context, Icons.error_outline_rounded, _error!),
+                  if (_error != null) _note(context, AppIcons.circleAlert, _error!),
                   if (_view == 0) ..._envCards(context) else ..._usageCards(context),
                 ],
               ),
@@ -231,7 +232,7 @@ class GraphsScreenState extends State<GraphsScreen> {
       return <Widget>[
         _note(
           context,
-          Icons.hourglass_empty_rounded,
+          AppIcons.hourglass,
           _rawRows > 2 && _rows.isEmpty
               ? _t('กล่องบันทึกไว้แล้ว แต่ตอนนั้นกล่องยังไม่รู้เวลา จึงวาดกราฟไม่ได้ อัปเดตเฟิร์มแวร์ล่าสุด (ตั้งเวลาจากอินเทอร์เน็ตเอง) แล้วรอ 10–20 นาที',
                   'The box logged data but did not know the time yet. Update the firmware (it sets its clock from the internet) and wait 10–20 min.')
@@ -241,20 +242,20 @@ class GraphsScreenState extends State<GraphsScreen> {
       ];
     }
     final cards = <Widget>[
-      _chartCard(context, Icons.thermostat_rounded, const Color(0xFFD85A30), _t('อุณหภูมิ', 'Temperature'), '°',
+      _chartCard(context, AppIcons.thermometer, const Color(0xFFD85A30), _t('อุณหภูมิ', 'Temperature'), '°',
           <LineSeries>[LineSeries(temp, const Color(0xFFD85A30))], labels, statOf(temp)),
-      _chartCard(context, Icons.water_drop_outlined, const Color(0xFF185FA5), _t('ความชื้นอากาศ', 'Air humidity'), '%',
+      _chartCard(context, AppIcons.droplet, const Color(0xFF185FA5), _t('ความชื้นอากาศ', 'Air humidity'), '%',
           <LineSeries>[LineSeries(hum, const Color(0xFF378ADD))], labels, statOf(hum)),
       if (hasAny(soil))
-        _chartCard(context, Icons.grass_rounded, const Color(0xFF3B6D11), _t('ความชื้นดิน', 'Soil moisture'), '%',
+        _chartCard(context, AppIcons.sprout, const Color(0xFF3B6D11), _t('ความชื้นดิน', 'Soil moisture'), '%',
             <LineSeries>[LineSeries(soil, const Color(0xFF639922))], labels, statOf(soil), minY: 0, maxY: 100)
       else
         _note(context, Icons.sensors_off_rounded, _t('ความชื้นดิน: ยังไม่ได้ต่อเซนเซอร์ดิน', 'Soil moisture: no sensor yet')),
       if (hasAny(lux))
-        _chartCard(context, Icons.wb_sunny_rounded, const Color(0xFF854F0B), _t('แสง', 'Light'), '',
+        _chartCard(context, AppIcons.sun, const Color(0xFF854F0B), _t('แสง', 'Light'), '',
             <LineSeries>[LineSeries(lux, const Color(0xFFEF9F27))], labels, statOf(lux), suffix: ' lx'),
       if (hasAny(water))
-        _chartCard(context, Icons.water_rounded, const Color(0xFF185FA5), _t('น้ำในถัง', 'Water tank'), '%',
+        _chartCard(context, AppIcons.droplets, const Color(0xFF185FA5), _t('น้ำในถัง', 'Water tank'), '%',
             <LineSeries>[LineSeries(water, const Color(0xFF185FA5))], labels, statOf(water), minY: 0, maxY: 100),
     ];
     return <Widget>[
@@ -308,9 +309,9 @@ class GraphsScreenState extends State<GraphsScreen> {
     return <Widget>[
       FadeSlideIn(
         child: Row(children: <Widget>[
-          Expanded(child: _stat(context, Icons.water_drop_rounded, const Color(0xFF185FA5), _t('น้ำวันนี้', 'Water today'), '${n1(today.waterL)} ${_t('ลิตร', 'L')}')),
+          Expanded(child: _stat(context, AppIcons.droplet, const Color(0xFF185FA5), _t('น้ำวันนี้', 'Water today'), '${n1(today.waterL)} ${_t('ลิตร', 'L')}')),
           const SizedBox(width: 8),
-          Expanded(child: _stat(context, Icons.bolt_rounded, const Color(0xFF854F0B), _t('ไฟวันนี้', 'Power today'), '${today.kwh.toStringAsFixed(2)} ${_t('หน่วย', 'kWh')}')),
+          Expanded(child: _stat(context, AppIcons.zap, const Color(0xFF854F0B), _t('ไฟวันนี้', 'Power today'), '${today.kwh.toStringAsFixed(2)} ${_t('หน่วย', 'kWh')}')),
           const SizedBox(width: 8),
           Expanded(child: _stat(context, Icons.payments_rounded, const Color(0xFF3B6D11), _t('ค่าไฟวันนี้', 'Cost today'), '${today.baht.toStringAsFixed(2)} ${_t('บาท', '฿')}')),
         ]),
@@ -332,7 +333,7 @@ class GraphsScreenState extends State<GraphsScreen> {
                     style: theme.textTheme.bodySmall),
               ]),
             ),
-            const Icon(Icons.chevron_right_rounded),
+            const Icon(AppIcons.chevronRight),
           ]),
         ),
       ),

@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../ai/ai_store.dart';
@@ -138,7 +139,7 @@ class _Empty extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
       child: Column(children: <Widget>[
-        const Icon(Icons.yard_rounded, size: 44, color: kLeafLight),
+        const Icon(AppIcons.sprout, size: 44, color: kLeafLight),
         const SizedBox(height: 8),
         Text(
           context.l10n.text('ยังไม่มีอุปกรณ์ในผังสวน', 'No devices on the garden map yet'),
@@ -156,7 +157,7 @@ class _Empty extends StatelessWidget {
           child: FilledButton.tonalIcon(
             key: const Key('garden-add'),
             onPressed: onAdd,
-            icon: const Icon(Icons.add_rounded),
+            icon: const Icon(AppIcons.plus),
             label: Text(context.l10n.text('เพิ่มอุปกรณ์', 'Add device')),
           ),
         ),

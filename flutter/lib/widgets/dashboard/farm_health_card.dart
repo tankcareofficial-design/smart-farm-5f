@@ -1,3 +1,4 @@
+import '../../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
@@ -193,7 +194,7 @@ class FarmHealthCard extends StatelessWidget {
       return _HealthStatus(
         label: context.l10n.text('ยอดเยี่ยม', 'Excellent'),
         color: SFColors.success,
-        icon: Icons.verified_rounded,
+        icon: AppIcons.badgeCheck,
       );
     }
 
@@ -201,7 +202,7 @@ class FarmHealthCard extends StatelessWidget {
       return _HealthStatus(
         label: context.l10n.text('ปกติ', 'Normal'),
         color: SFColors.info,
-        icon: Icons.health_and_safety_rounded,
+        icon: AppIcons.shieldCheck,
       );
     }
 
@@ -209,14 +210,14 @@ class FarmHealthCard extends StatelessWidget {
       return _HealthStatus(
         label: context.l10n.text('ควรตรวจสอบ', 'Check Required'),
         color: SFColors.warning,
-        icon: Icons.warning_amber_rounded,
+        icon: AppIcons.triangleAlert,
       );
     }
 
     return _HealthStatus(
       label: context.l10n.text('วิกฤต', 'Critical'),
       color: SFColors.danger,
-      icon: Icons.error_rounded,
+      icon: AppIcons.circleAlert,
     );
   }
 }
@@ -241,7 +242,7 @@ class _HealthItem extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            healthy ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+            healthy ? AppIcons.circleCheck : AppIcons.triangleAlert,
             size: 14,
             color: color,
           ),

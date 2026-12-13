@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -103,7 +104,7 @@ class GettingStartedCard extends StatelessWidget {
                       color: s.done ? kLeaf : (i == next ? kLeaf.withValues(alpha: .14) : context.borderColor),
                     ),
                     child: s.done
-                        ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                        ? const Icon(AppIcons.check, size: 17, color: Colors.white)
                         : Text('${i + 1}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: i == next ? kLeaf : context.mutedColor)),
                   ),
                   const SizedBox(width: 10),

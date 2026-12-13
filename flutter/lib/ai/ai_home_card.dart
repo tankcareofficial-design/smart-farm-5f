@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -45,7 +46,7 @@ class _AiHomeCardState extends State<AiHomeCard> with SingleTickerProviderStateM
             width: 40,
             height: 40,
             decoration: BoxDecoration(color: kAiBg, borderRadius: BorderRadius.circular(13)),
-            child: const Icon(Icons.auto_awesome_rounded, color: kAiFg),
+            child: const Icon(AppIcons.sparkles, color: kAiFg),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -71,7 +72,7 @@ class _AiHomeCardState extends State<AiHomeCard> with SingleTickerProviderStateM
           ),
           Text(context.l10n.text('ดูการคิด', 'See why'),
               style: theme.textTheme.labelLarge?.copyWith(color: kAiFg, fontWeight: FontWeight.w700)),
-          const Icon(Icons.chevron_right_rounded, color: kAiFg, size: 18),
+          const Icon(AppIcons.chevronRight, color: kAiFg, size: 18),
         ]),
         const SizedBox(height: 10),
         AnimatedSwitcher(

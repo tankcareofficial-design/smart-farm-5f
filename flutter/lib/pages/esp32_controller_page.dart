@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
@@ -83,7 +84,7 @@ class _Esp32ControllerPageState extends State<Esp32ControllerPage> {
                       onPressed: controller.requestInProgress
                           ? null
                           : controller.connect,
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(AppIcons.refreshCw),
                       label: Text(context.l10n.text('ลองอีกครั้ง', 'Try again')),
                     ),
                     const SizedBox(height: 12),
@@ -157,7 +158,7 @@ class _Esp32ControllerPageState extends State<Esp32ControllerPage> {
                             controller.disconnect();
                             widget.onConnectionChanged(false);
                           },
-                    icon: const Icon(Icons.link_off_rounded),
+                    icon: const Icon(AppIcons.unlink),
                     label: Text(
                       context.l10n.text('ตัดการเชื่อมต่อ', 'Disconnect'),
                     ),
@@ -210,10 +211,10 @@ class _ConnectionHero extends StatelessWidget {
               ),
               child: Icon(
                 !connected
-                    ? Icons.wifi_off_rounded
+                    ? AppIcons.wifiOff
                     : cloud
                     ? Icons.cloud_done_rounded
-                    : Icons.wifi_rounded,
+                    : AppIcons.wifi,
                 color: color,
                 size: 30,
               ),
@@ -307,7 +308,7 @@ class _StandaloneSetupCard extends StatelessWidget {
             const SizedBox(height: 6),
             OutlinedButton.icon(
               onPressed: busy ? null : onConnect,
-              icon: const Icon(Icons.link_rounded),
+              icon: const Icon(AppIcons.link),
               label: Text(
                 context.l10n.text(
                   'เชื่อมต่อกล่องควบคุม ที่บันทึกไว้',
@@ -416,7 +417,7 @@ class _NetworkSetupEntry extends StatelessWidget {
                   'Change the home or farm Wi-Fi at any time, even while connected.',
                 ),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: const Icon(AppIcons.chevronRight),
         onTap: onTap == null ? null : () => onTap!(),
       ),
     );
@@ -433,7 +434,7 @@ class _AdvancedEntry extends StatelessWidget {
     return Card(
       child: ListTile(
         onTap: onTap,
-        leading: const Icon(Icons.tune_rounded),
+        leading: const Icon(AppIcons.slidersHorizontal),
         title: Text(
           context.l10n.text('ขั้นสูง', 'Advanced'),
           style: const TextStyle(fontWeight: FontWeight.w800),
@@ -449,7 +450,7 @@ class _AdvancedEntry extends StatelessWidget {
                   'URL, API, network, diagnostics and event log',
                 ),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: const Icon(AppIcons.chevronRight),
       ),
     );
   }

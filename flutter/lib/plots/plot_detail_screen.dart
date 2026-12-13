@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -151,7 +152,7 @@ class PlotDetailScreen extends StatelessWidget {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
-                            child: const Icon(Icons.auto_awesome_rounded, color: kAiFg),
+                            child: const Icon(AppIcons.sparkles, color: kAiFg),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -161,7 +162,7 @@ class PlotDetailScreen extends StatelessWidget {
                                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF04342C))),
                             ]),
                           ),
-                          const Icon(Icons.chevron_right_rounded, color: Color(0xFF085041)),
+                          const Icon(AppIcons.chevronRight, color: Color(0xFF085041)),
                         ]),
                       ),
                     ),
@@ -176,7 +177,7 @@ class PlotDetailScreen extends StatelessWidget {
                       height: 52,
                       child: FilledButton.icon(
                         onPressed: () => _waterNow(context, ch, minutes, !relayOn),
-                        icon: Icon(relayOn ? Icons.stop_rounded : Icons.water_drop_rounded),
+                        icon: Icon(relayOn ? AppIcons.square : AppIcons.droplet),
                         label: Text(relayOn
                             ? context.l10n.text('หยุดรด', 'Stop')
                             : context.l10n.text('รดเลย $minutes นาที', 'Water $minutes min')),

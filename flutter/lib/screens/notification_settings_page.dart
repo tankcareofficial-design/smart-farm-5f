@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -29,7 +30,7 @@ class NotificationSettingsPage extends StatelessWidget {
                     color: kWater.withValues(alpha: .13),
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: const Icon(Icons.notifications_active_rounded, color: kWater),
+                  child: const Icon(AppIcons.bellRing, color: kWater),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -50,28 +51,28 @@ class NotificationSettingsPage extends StatelessWidget {
             SectionTitle(t('เรื่องที่จะเตือน', 'What you will be told')),
             MenuGroup(children: [
               MenuRow(
-                icon: Icons.cloud_off_rounded,
+                icon: AppIcons.cloudOff,
                 color: kRose,
                 title: t('กล่องควบคุมขาดการติดต่อ', 'Control box went offline'),
                 subtitle: t('ไฟดับ หรือ Wi-Fi บ้านหลุด', 'Power cut or home Wi-Fi lost'),
                 trailing: const SizedBox.shrink(),
               ),
               MenuRow(
-                icon: Icons.power_settings_new_rounded,
+                icon: AppIcons.power,
                 color: kRose,
                 title: t('หยุดฉุกเฉิน', 'Emergency stop'),
                 subtitle: t('มีคนกดหยุดทุกอย่าง', 'Someone stopped everything'),
                 trailing: const SizedBox.shrink(),
               ),
               MenuRow(
-                icon: Icons.water_rounded,
+                icon: AppIcons.droplets,
                 color: kWater,
                 title: t('น้ำในถังใกล้หมด', 'Water tank almost empty'),
                 subtitle: t('ต่ำกว่าที่ตั้งไว้ในโหมดพ่นหมอก', 'Below the mister minimum'),
                 trailing: const SizedBox.shrink(),
               ),
               MenuRow(
-                icon: Icons.grass_rounded,
+                icon: AppIcons.sprout,
                 color: kSoil,
                 title: t('ดินแห้งแต่ AI ยังไม่ได้รด', 'Soil dry but not watered'),
                 subtitle: t('เช่น แปลงที่ตั้งเป็น "แนะนำอย่างเดียว"', 'e.g. plots set to "suggest only"'),

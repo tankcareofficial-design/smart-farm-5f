@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,16 +22,16 @@ import 'channel_rows.dart';
 
 /// สีและไอคอนของแต่ละวิธีทำงาน (ใช้ร่วมกันทั้งแท็บ)
 (Color, Color, IconData) workModeStyle(WorkMode m) => switch (m) {
-      WorkMode.manual => (const Color(0xFFEFEFEF), const Color(0xFF444444), Icons.touch_app_rounded),
-      WorkMode.schedule => (const Color(0xFFE6F1FB), const Color(0xFF185FA5), Icons.schedule_rounded),
-      WorkMode.condition => (const Color(0xFFFAEEDA), const Color(0xFF854F0B), Icons.sensors_rounded),
-      WorkMode.aiWater || WorkMode.aiMist => (kAiBg, kAiFg, Icons.auto_awesome_rounded),
+      WorkMode.manual => (const Color(0xFFEFEFEF), const Color(0xFF444444), AppIcons.pointer),
+      WorkMode.schedule => (const Color(0xFFE6F1FB), const Color(0xFF185FA5), AppIcons.clock),
+      WorkMode.condition => (const Color(0xFFFAEEDA), const Color(0xFF854F0B), AppIcons.activity),
+      WorkMode.aiWater || WorkMode.aiMist => (kAiBg, kAiFg, AppIcons.sparkles),
     };
 
 IconData _iconFor(ChannelRow r) {
   final d = r.device;
   if (d != null) return d.icon;
-  return r.mode == WorkMode.aiMist ? Icons.foggy : Icons.water_rounded;
+  return r.mode == WorkMode.aiMist ? AppIcons.cloudFog : AppIcons.droplets;
 }
 
 /// แท็บ "อุปกรณ์": ทุกอย่างที่ต่อกับรีเลย์ 8 ช่อง แต่ละตัวบอกว่าทำงานแบบไหน
@@ -80,7 +81,7 @@ class DevicesTab extends StatelessWidget {
                 children: <Widget>[
                   FadeSlideIn(
                     child: PageHeader(
-                      icon: Icons.toggle_on_rounded,
+                      icon: AppIcons.toggleRight,
                       title: context.l10n.text('อุปกรณ์', 'Devices'),
                       subtitle: context.l10n.text(
                         'ใช้ ${rows.length} จาก 8 ช่อง · เปิดอยู่ $running',
@@ -91,7 +92,7 @@ class DevicesTab extends StatelessWidget {
                   if (!controller.connected) ...<Widget>[
                     const SizedBox(height: 12),
                     _Notice(
-                      icon: Icons.cloud_off_rounded,
+                      icon: AppIcons.cloudOff,
                       text: context.l10n.text(
                         'ติดต่อกล่องไม่ได้ ตอนนี้ยังเปิด-ปิดหรือแก้ไขอุปกรณ์ไม่ได้',
                         'The box is unreachable. Devices cannot be switched or edited right now.',
@@ -123,7 +124,7 @@ class DevicesTab extends StatelessWidget {
                         key: const Key('devices-add'),
                         style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                         onPressed: () => openAddDevice(context),
-                        icon: const Icon(Icons.add_rounded),
+                        icon: const Icon(AppIcons.plus),
                         label: Text(context.l10n.text('เพิ่มอุปกรณ์', 'Add device'),
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                       ),
@@ -285,7 +286,7 @@ class _DeviceTile extends StatelessWidget {
             onChanged: canSwitch ? (v) => store.setOutputState(d.id, v) : null,
           )
         else
-          Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+          Icon(AppIcons.chevronRight, color: cs.onSurfaceVariant),
       ]),
     );
   }
@@ -497,7 +498,7 @@ class DeviceManageSheet extends StatelessWidget {
                     child: FilledButton.icon(
                       key: const Key('manage-on'),
                       onPressed: canSwitch && !on ? () => store.setOutputState(d.id, true) : null,
-                      icon: const Icon(Icons.power_rounded),
+                      icon: const Icon(AppIcons.power),
                       label: Text(_t(context, 'เปิด', 'On'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     ),
                   ),
@@ -509,7 +510,7 @@ class DeviceManageSheet extends StatelessWidget {
                     child: OutlinedButton.icon(
                       key: const Key('manage-off'),
                       onPressed: canSwitch && on ? () => store.setOutputState(d.id, false) : null,
-                      icon: const Icon(Icons.power_off_rounded),
+                      icon: const Icon(AppIcons.powerOff),
                       label: Text(_t(context, 'ปิด', 'Off'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     ),
                   ),
@@ -536,7 +537,7 @@ class DeviceManageSheet extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Row(children: <Widget>[
-                      const Icon(Icons.auto_awesome_rounded, color: kAiFg),
+                      const Icon(AppIcons.sparkles, color: kAiFg),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
@@ -545,7 +546,7 @@ class DeviceManageSheet extends StatelessWidget {
                               style: const TextStyle(fontSize: 12, color: Color(0xFF085041))),
                         ]),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: kAiFg),
+                      const Icon(AppIcons.chevronRight, color: kAiFg),
                     ]),
                   ),
                 ),
@@ -570,7 +571,7 @@ class DeviceManageSheet extends StatelessWidget {
                 Expanded(
                   child: TextButton.icon(
                     onPressed: () => _openEditor(context, row.isAi ? WorkMode.manual : row.mode, 1),
-                    icon: const Icon(Icons.edit_rounded),
+                    icon: const Icon(AppIcons.pencil),
                     label: Text(_t(context, 'แก้ชื่อ / ช่อง', 'Rename / channel')),
                   ),
                 ),
@@ -578,7 +579,7 @@ class DeviceManageSheet extends StatelessWidget {
                 child: TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: cs.error),
                   onPressed: () => _delete(context),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(AppIcons.trash2),
                   label: Text(_t(context, 'ลบอุปกรณ์', 'Remove')),
                 ),
               ),
@@ -647,7 +648,7 @@ class ModeChoiceTile extends StatelessWidget {
                 Text(sub, style: Theme.of(context).textTheme.bodySmall),
               ]),
             ),
-            if (selected) Icon(Icons.check_circle_rounded, color: fg) else Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+            if (selected) Icon(AppIcons.circleCheck, color: fg) else Icon(AppIcons.chevronRight, color: cs.onSurfaceVariant),
           ]),
         ),
       ),
@@ -725,7 +726,7 @@ class _EmptyDevices extends StatelessWidget {
     return SFCard(
       child: Column(children: <Widget>[
         const SizedBox(height: 6),
-        Icon(Icons.electrical_services_rounded, size: 42, color: theme.colorScheme.primary),
+        Icon(AppIcons.plug, size: 42, color: theme.colorScheme.primary),
         const SizedBox(height: 8),
         Text(context.l10n.text('ยังไม่มีอุปกรณ์', 'No devices yet'),
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
@@ -741,7 +742,7 @@ class _EmptyDevices extends StatelessWidget {
           child: FilledButton.icon(
             key: const Key('devices-add-first'),
             onPressed: onAdd,
-            icon: const Icon(Icons.add_rounded),
+            icon: const Icon(AppIcons.plus),
             label: Text(context.l10n.text('เพิ่มอุปกรณ์', 'Add device'),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ),

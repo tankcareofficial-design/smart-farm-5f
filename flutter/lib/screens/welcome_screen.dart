@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -155,7 +156,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         key: const Key('welcome_name'),
                         controller: _name,
                         label: _t('ชื่อของคุณ', 'Your name'),
-                        icon: Icons.person_rounded,
+                        icon: AppIcons.user,
                         textInputAction: TextInputAction.next,
                       ),
                     )
@@ -177,7 +178,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               label: _signup
                   ? _t('ตั้งรหัสผ่าน (อย่างน้อย 6 ตัว)', 'Choose a password (6+ characters)')
                   : _t('รหัสผ่าน', 'Password'),
-              icon: Icons.lock_rounded,
+              icon: AppIcons.lock,
               obscure: _hide,
               onToggleObscure: () => setState(() => _hide = !_hide),
               textInputAction: TextInputAction.done,
@@ -197,7 +198,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               key: const Key('welcome_submit'),
               busy: _busy,
               label: _signup ? _t('สมัครใช้งาน', 'Create account') : _t('เข้าสู่ระบบ', 'Sign in'),
-              icon: _signup ? Icons.person_add_rounded : Icons.login_rounded,
+              icon: _signup ? Icons.person_add_rounded : AppIcons.logIn,
               onPressed: () => _submit(auth),
             ),
             if (!_signup) ...[
@@ -231,7 +232,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 outlined: true,
                 busy: _busy,
                 label: _t('เข้าสู่ระบบด้วย Google', 'Continue with Google'),
-                icon: Icons.account_circle_rounded,
+                icon: AppIcons.circleUser,
                 onPressed: () => _run(auth.signInWithGoogle),
               ),
               const SizedBox(height: 12),
@@ -241,7 +242,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 key: const Key('welcome_phone'),
                 outlined: true,
                 label: _t('เข้าสู่ระบบด้วยเบอร์โทร', 'Continue with phone number'),
-                icon: Icons.phone_iphone_rounded,
+                icon: AppIcons.smartphone,
                 onPressed: _busy
                     ? null
                     : () => Navigator.of(context).push(

@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -218,7 +219,7 @@ class _MistPageState extends State<MistPage> {
                   Card(
                     child: ListTile(
                       leading: Icon(
-                        s['spraying'] == true ? Icons.water_drop_rounded : Icons.water_drop_outlined,
+                        s['spraying'] == true ? AppIcons.droplet : AppIcons.droplet,
                         color: s['spraying'] == true ? Theme.of(context).colorScheme.primary : null,
                       ),
                       title: Text(mistReasonText('${s['reason']}', thai: thai)),

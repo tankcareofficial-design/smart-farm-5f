@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -398,7 +399,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
               borderRadius: BorderRadius.circular(15),
             ),
             child: Icon(
-              isEditing ? Icons.edit_rounded : Icons.add_circle_outline_rounded,
+              isEditing ? AppIcons.pencil : AppIcons.circlePlus,
               color: colors.primary,
             ),
           ),
@@ -432,7 +433,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
           IconButton(
             tooltip: context.l10n.text('ปิด', 'Close'),
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close_rounded),
+            icon: const Icon(AppIcons.x),
           ),
         ],
       ),
@@ -642,7 +643,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
         const SizedBox(height: 16),
         _ModeCard(
           selected: _selectedMode == OutputControlMode.manual,
-          icon: Icons.touch_app_rounded,
+          icon: AppIcons.pointer,
           title: context.l10n.text('ควบคุมเอง', 'Manual control'),
           subtitle: context.l10n.text(
             'สำหรับหลอดไฟ พัดลม และอุปกรณ์ทั่วไป ไม่ต้องมีเซ็นเซอร์',
@@ -664,7 +665,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
         const SizedBox(height: 10),
         _ModeCard(
           selected: _selectedMode == OutputControlMode.automatic,
-          icon: Icons.sensors_rounded,
+          icon: AppIcons.activity,
           title: context.l10n.text('ตามเซ็นเซอร์', 'Sensor condition'),
           subtitle: context.l10n.text(
             'ใช้ได้เมื่อมีเซ็นเซอร์ติดตั้งแล้วเท่านั้น',
@@ -691,14 +692,14 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
         ),
         const SizedBox(height: 18),
         _TimeTile(
-          icon: Icons.play_arrow_rounded,
+          icon: AppIcons.play,
           label: context.l10n.text('เวลาเปิด', 'Start time'),
           time: _startTime,
           onTap: () => _pickTime(true),
         ),
         const SizedBox(height: 10),
         _TimeTile(
-          icon: Icons.stop_rounded,
+          icon: AppIcons.square,
           label: context.l10n.text('เวลาปิด', 'Stop time'),
           time: _endTime,
           onTap: () => _pickTime(false),
@@ -758,7 +759,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildStepTitle(
-          icon: Icons.sensors_rounded,
+          icon: AppIcons.activity,
           title: context.l10n.text(
             'ตั้งกฎจากเซ็นเซอร์',
             'Configure sensor rule',
@@ -876,12 +877,12 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
   };
 
   IconData _sensorIcon(SensorType type) => switch (type) {
-    SensorType.temperature => Icons.thermostat_rounded,
-    SensorType.humidity => Icons.water_drop_rounded,
-    SensorType.soilMoisture => Icons.grass_rounded,
-    SensorType.waterLevel => Icons.waves_rounded,
-    SensorType.battery => Icons.battery_charging_full_rounded,
-    SensorType.solar => Icons.solar_power_rounded,
+    SensorType.temperature => AppIcons.thermometer,
+    SensorType.humidity => AppIcons.droplet,
+    SensorType.soilMoisture => AppIcons.sprout,
+    SensorType.waterLevel => AppIcons.waves,
+    SensorType.battery => AppIcons.batteryCharging,
+    SensorType.solar => AppIcons.sun,
   };
 
   String _metricForType(SensorType type) => switch (type) {
@@ -922,7 +923,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _previousStep,
-                icon: const Icon(Icons.arrow_back_rounded),
+                icon: const Icon(AppIcons.arrowLeft),
                 label: Text(context.l10n.text('ย้อนกลับ', 'Back')),
               ),
             ),
@@ -939,7 +940,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : Icon(
-                      shouldSave ? Icons.check_rounded : Icons.arrow_forward_rounded,
+                      shouldSave ? AppIcons.check : AppIcons.arrowRight,
                     ),
               label: Text(
                 shouldSave
@@ -989,17 +990,17 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
   IconData _iconForType(OutputDeviceType type) {
     switch (type) {
       case OutputDeviceType.pump:
-        return Icons.water_rounded;
+        return AppIcons.droplets;
       case OutputDeviceType.valve:
-        return Icons.water_drop_rounded;
+        return AppIcons.droplet;
       case OutputDeviceType.fan:
-        return Icons.air_rounded;
+        return AppIcons.wind;
       case OutputDeviceType.light:
-        return Icons.lightbulb_rounded;
+        return AppIcons.lightbulb;
       case OutputDeviceType.fogger:
-        return Icons.cloud_rounded;
+        return AppIcons.cloud;
       case OutputDeviceType.custom:
-        return Icons.electrical_services_rounded;
+        return AppIcons.plug;
     }
   }
 
@@ -1057,7 +1058,7 @@ class _SelectionCard extends StatelessWidget {
               ),
               if (selected)
                 Icon(
-                  Icons.check_circle_rounded,
+                  AppIcons.circleCheck,
                   color: colors.primary,
                   size: 19,
                 ),

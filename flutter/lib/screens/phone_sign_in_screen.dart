@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -103,7 +104,7 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
             children: [
               Center(
                 child: FriendlyPulse(
-                  icon: codeStep ? Icons.sms_rounded : Icons.phone_iphone_rounded,
+                  icon: codeStep ? Icons.sms_rounded : AppIcons.smartphone,
                   size: 120,
                 ),
               ),
@@ -162,7 +163,7 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
                 key: const Key('phone_submit'),
                 busy: _busy,
                 label: codeStep ? _t('ยืนยัน', 'Confirm') : _t('ส่งรหัส', 'Send code'),
-                icon: codeStep ? Icons.check_rounded : Icons.send_rounded,
+                icon: codeStep ? AppIcons.check : Icons.send_rounded,
                 onPressed: () => codeStep ? _confirm(auth) : _send(auth),
               ),
               if (codeStep) ...[

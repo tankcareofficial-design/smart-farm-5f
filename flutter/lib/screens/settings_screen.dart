@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
@@ -123,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => _editControllerName(boxName),
               ),
               MenuRow(
-                icon: Icons.system_update_rounded,
+                icon: AppIcons.cloudDownload,
                 color: kWater,
                 title: t('อัปเดต', 'Updates'),
                 subtitle: t('แอปและเฟิร์มแวร์กล่อง', 'App and box firmware'),
@@ -134,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SectionTitle(t('การตั้งค่า', 'Settings')),
             MenuGroup(children: [
               MenuRow(
-                icon: Icons.notifications_active_rounded,
+                icon: AppIcons.bellRing,
                 color: kWater,
                 title: t('การแจ้งเตือน', 'Notifications'),
                 subtitle: t('เตือนเมื่อกล่องหลุด น้ำหมด หรือหยุดฉุกเฉิน', 'Box offline, tank empty, emergency stop'),
@@ -143,7 +144,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => _push(NotificationSettingsPage(store: _store)),
               ),
               MenuRow(
-                icon: Icons.translate_rounded,
+                icon: AppIcons.languages,
                 color: kBerry,
                 title: t('ภาษา', 'Language'),
                 subtitle: settings.languageCode == 'th' ? 'ภาษาไทย' : 'English',
@@ -157,7 +158,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => _selectTheme(settings.themeMode),
               ),
               MenuRow(
-                icon: Icons.schedule_rounded,
+                icon: AppIcons.clock,
                 color: kTeal,
                 title: t('วันที่และเวลา', 'Date and time'),
                 subtitle: settings.useAutomaticTime
@@ -174,21 +175,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SectionTitle(t('เครื่องมือ', 'Tools')),
             MenuGroup(children: [
               MenuRow(
-                icon: Icons.foggy,
+                icon: AppIcons.cloudFog,
                 color: kTeal,
                 title: t('โหมดพ่นหมอก', 'Misting mode'),
                 subtitle: t('พ่นเองเมื่อร้อนและแห้ง งดเมื่อชื้นหรือฝนใกล้มา', 'Sprays when hot and dry'),
                 onTap: () => _push(MistPage(controller: c)),
               ),
               MenuRow(
-                icon: Icons.sensors_rounded,
+                icon: AppIcons.activity,
                 color: kSun,
                 title: t('ทดสอบเซ็นเซอร์', 'Sensor test'),
                 subtitle: t('ค่าสดและคาลิเบรต ดิน ระดับน้ำ แสง แรงดัน', 'Live values and calibration'),
                 onTap: () => _push(SensorLabPage(controller: c)),
               ),
               MenuRow(
-                icon: Icons.dataset_rounded,
+                icon: AppIcons.database,
                 color: kSoil,
                 title: t('ข้อมูลฟาร์มสำหรับ AI', 'Farm data for AI'),
                 subtitle: t('บันทึกทุก 10 นาที ดาวน์โหลดเป็น CSV', 'Logged every 10 min, CSV download'),
@@ -237,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Row(children: [
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: Icon(Icons.arrow_back_rounded, color: context.titleColor),
+                  icon: Icon(AppIcons.arrowLeft, color: context.titleColor),
                 ),
                 Text(context.l10n.text('ตั้งค่า', 'Settings'),
                     style: TextStyle(color: context.titleColor, fontSize: 22, fontWeight: FontWeight.w900)),
@@ -459,7 +460,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: const [
                 ListTile(
-                  leading: Icon(Icons.translate_rounded),
+                  leading: Icon(AppIcons.languages),
                   title: Text('ภาษาไทย'),
                   trailing: Radio<String>(value: 'th'),
                 ),

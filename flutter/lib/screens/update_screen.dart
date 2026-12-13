@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -386,14 +387,14 @@ class _UpdateScreenState extends State<UpdateScreen> {
                       FilledButton.icon(
                         key: const Key('upd_check'),
                         onPressed: _checking ? null : _check,
-                        icon: const Icon(Icons.system_update_rounded),
+                        icon: const Icon(AppIcons.cloudDownload),
                         label: Text(_t('ตรวจสอบอัปเดต', 'Check for update')),
                       ),
                       if (info?.hasUpdate == true)
                         OutlinedButton.icon(
                           key: const Key('upd_download'),
                           onPressed: _download,
-                          icon: const Icon(Icons.download_rounded),
+                          icon: const Icon(AppIcons.download),
                           label: Text(
                             _t('ดาวน์โหลดและติดตั้งทับ', 'Download & install'),
                           ),

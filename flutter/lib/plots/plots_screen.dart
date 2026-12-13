@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../ai/ai_live_page.dart';
@@ -168,7 +169,7 @@ class _PlotCard extends StatelessWidget {
             width: 50,
             height: 50,
             decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(17)),
-            child: Icon(mist ? Icons.cloud_rounded : Icons.spa_rounded, color: iconFg, size: 27),
+            child: Icon(mist ? AppIcons.cloud : Icons.spa_rounded, color: iconFg, size: 27),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -218,10 +219,10 @@ class _PlotCard extends StatelessWidget {
         const Divider(height: 1),
         const SizedBox(height: 10),
         Row(children: <Widget>[
-          const Icon(Icons.auto_awesome_rounded, size: 16, color: kAiFg),
+          const Icon(AppIcons.sparkles, size: 16, color: kAiFg),
           const SizedBox(width: 7),
           Expanded(child: Text(plot.status, style: theme.textTheme.bodyMedium?.copyWith(color: toneFg, fontWeight: FontWeight.w600))),
-          const Icon(Icons.chevron_right_rounded, size: 20),
+          const Icon(AppIcons.chevronRight, size: 20),
         ]),
       ]),
     );
@@ -246,7 +247,7 @@ class _AddPlotButton extends StatelessWidget {
           border: Border.all(color: cs.outline.withValues(alpha: .5), width: 1.5),
         ),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Icon(Icons.add_rounded, color: cs.primary),
+          Icon(AppIcons.plus, color: cs.primary),
           const SizedBox(width: 8),
           Text(context.l10n.text('เพิ่มแปลงปลูก', 'Add a plot'),
               style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 15)),

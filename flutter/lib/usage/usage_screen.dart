@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../ai/ai_live_page.dart';
@@ -61,10 +62,10 @@ class UsageScreen extends StatelessWidget {
               children: <Widget>[
                 FadeSlideIn(
                   child: Row(children: <Widget>[
-                    Expanded(child: _Stat(Icons.water_drop_rounded, const Color(0xFFE6F1FB), const Color(0xFF185FA5),
+                    Expanded(child: _Stat(AppIcons.droplet, const Color(0xFFE6F1FB), const Color(0xFF185FA5),
                         context.l10n.text('น้ำ', 'Water'), u.waterL.toStringAsFixed(u.waterL < 10 ? 1 : 0), context.l10n.text('ลิตร', 'L'))),
                     const SizedBox(width: 8),
-                    Expanded(child: _Stat(Icons.bolt_rounded, const Color(0xFFFAEEDA), const Color(0xFF854F0B),
+                    Expanded(child: _Stat(AppIcons.zap, const Color(0xFFFAEEDA), const Color(0xFF854F0B),
                         context.l10n.text('ไฟ', 'Power'), u.kwh.toStringAsFixed(3), context.l10n.text('หน่วย', 'kWh'))),
                     const SizedBox(width: 8),
                     Expanded(child: _Stat(Icons.payments_rounded, const Color(0xFFEAF3DE), const Color(0xFF3B6D11),

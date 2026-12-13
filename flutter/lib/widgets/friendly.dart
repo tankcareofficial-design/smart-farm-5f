@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/sf_colors.dart';
@@ -114,7 +115,7 @@ class SuccessBurst extends StatelessWidget {
             color: SFColors.primary,
           ),
           child: Icon(
-            Icons.check_rounded,
+            AppIcons.check,
             size: size * .6,
             color: Colors.white,
           ),
@@ -245,7 +246,7 @@ class FriendlyNotice extends StatelessWidget {
             Icon(
               icon ??
                   (error
-                      ? Icons.error_outline_rounded
+                      ? AppIcons.circleAlert
                       : Icons.check_circle_outline_rounded),
               color: color,
               size: 26,
@@ -315,8 +316,8 @@ class BigField extends StatelessWidget {
                 onPressed: onToggleObscure,
                 icon: Icon(
                   obscure
-                      ? Icons.visibility_rounded
-                      : Icons.visibility_off_rounded,
+                      ? AppIcons.eye
+                      : AppIcons.eyeOff,
                 ),
               ),
         contentPadding: const EdgeInsets.symmetric(

@@ -1,3 +1,4 @@
+import '../../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../controllers/smart_farm_controller.dart';
@@ -116,7 +117,7 @@ class DashboardEnergyCard extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: _EnergyMetric(
-                icon: Icons.battery_charging_full_rounded,
+                icon: AppIcons.batteryCharging,
                 title: context.l10n.text('แบตเตอรี่', 'Battery'),
                 reading: state.readingForType(SensorType.battery),
                 connected: state.connected,
@@ -125,7 +126,7 @@ class DashboardEnergyCard extends StatelessWidget {
             const VerticalDivider(width: 28),
             Expanded(
               child: _EnergyMetric(
-                icon: Icons.solar_power_rounded,
+                icon: AppIcons.sun,
                 title: context.l10n.text('โซลาร์เซลล์', 'Solar'),
                 reading: state.readingForType(SensorType.solar),
                 connected: state.connected,
@@ -166,7 +167,7 @@ class DashboardDevicePreview extends StatelessWidget {
               color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: SFRadius.medium,
             ),
-            child: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.primary),
+            child: Icon(AppIcons.plus, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -175,7 +176,7 @@ class DashboardDevicePreview extends StatelessWidget {
               style: SFTextStyles.title.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
-          const Icon(Icons.chevron_right_rounded),
+          const Icon(AppIcons.chevronRight),
         ],
       ),
     ),
@@ -205,7 +206,7 @@ class DashboardDevicePreview extends StatelessWidget {
             child: Column(
               children: <Widget>[
                 const Icon(
-                  Icons.electrical_services_rounded,
+                  AppIcons.plug,
                   size: 42,
                   color: SFColors.textSecondary,
                 ),
@@ -393,7 +394,7 @@ class _DashboardSensorCard extends StatelessWidget {
           'Loading sensor configuration',
         ),
         progress: 0,
-        statusIcon: Icons.sync_rounded,
+        statusIcon: AppIcons.refreshCw,
         statusColor: SFColors.info,
       );
     }
@@ -406,7 +407,7 @@ class _DashboardSensorCard extends StatelessWidget {
           'Sensor not installed',
         ),
         progress: 0,
-        statusIcon: Icons.add_circle_outline_rounded,
+        statusIcon: AppIcons.circlePlus,
         statusColor: SFColors.textDisabled,
       );
     }
@@ -429,7 +430,7 @@ class _DashboardSensorCard extends StatelessWidget {
           'Control box offline',
         ),
         progress: 0,
-        statusIcon: Icons.cloud_off_rounded,
+        statusIcon: AppIcons.cloudOff,
         statusColor: SFColors.textDisabled,
       );
     }
@@ -448,8 +449,8 @@ class _DashboardSensorCard extends StatelessWidget {
             : context.l10n.text('รอข้อมูลจริง', 'Waiting for live data'),
         progress: 0,
         statusIcon: isError
-            ? Icons.error_rounded
-            : Icons.hourglass_empty_rounded,
+            ? AppIcons.circleAlert
+            : AppIcons.hourglass,
         statusColor: isError ? SFColors.danger : SFColors.warning,
       );
     }
@@ -462,7 +463,7 @@ class _DashboardSensorCard extends StatelessWidget {
           ? context.l10n.text('ข้อมูลเก่า', 'Stale data')
           : context.l10n.text('ข้อมูลจากกล่องควบคุม', 'Live from control box'),
       progress: _normalized(type, value),
-      statusIcon: stale ? Icons.schedule_rounded : Icons.check_circle_rounded,
+      statusIcon: stale ? AppIcons.clock : AppIcons.circleCheck,
       statusColor: stale ? SFColors.warning : SFColors.success,
     );
   }
@@ -470,32 +471,32 @@ class _DashboardSensorCard extends StatelessWidget {
   _SensorPresentation _metadataFor(BuildContext context, SensorType type) {
     return switch (type) {
       SensorType.temperature => _SensorPresentation(
-        icon: Icons.thermostat_rounded,
+        icon: AppIcons.thermometer,
         color: SFColors.primary,
         defaultName: context.l10n.text('อุณหภูมิ', 'Temperature'),
       ),
       SensorType.humidity => _SensorPresentation(
-        icon: Icons.water_drop_rounded,
+        icon: AppIcons.droplet,
         color: SFColors.primary,
         defaultName: context.l10n.text('ความชื้นอากาศ', 'Air humidity'),
       ),
       SensorType.soilMoisture => _SensorPresentation(
-        icon: Icons.grass_rounded,
+        icon: AppIcons.sprout,
         color: SFColors.primary,
         defaultName: context.l10n.text('ความชื้นดิน', 'Soil moisture'),
       ),
       SensorType.waterLevel => _SensorPresentation(
-        icon: Icons.waves_rounded,
+        icon: AppIcons.waves,
         color: SFColors.primary,
         defaultName: context.l10n.text('ระดับน้ำ', 'Water level'),
       ),
       SensorType.battery => _SensorPresentation(
-        icon: Icons.battery_charging_full_rounded,
+        icon: AppIcons.batteryCharging,
         color: SFColors.primary,
         defaultName: context.l10n.text('แบตเตอรี่', 'Battery'),
       ),
       SensorType.solar => _SensorPresentation(
-        icon: Icons.solar_power_rounded,
+        icon: AppIcons.sun,
         color: SFColors.primary,
         defaultName: context.l10n.text('โซลาร์เซลล์', 'Solar'),
       ),
@@ -831,7 +832,7 @@ class DashboardAccessoryStatusCard extends StatelessWidget {
                   color: SFColors.primary.withValues(alpha: .10),
                   borderRadius: SFRadius.medium,
                 ),
-                child: const Icon(Icons.hub_rounded, color: SFColors.primary),
+                child: const Icon(AppIcons.network, color: SFColors.primary),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -874,7 +875,7 @@ class DashboardAccessoryStatusCard extends StatelessWidget {
                   children: <Widget>[
                     Icon(
                       item.connected
-                          ? Icons.check_circle_rounded
+                          ? AppIcons.circleCheck
                           : Icons.radio_button_unchecked_rounded,
                       size: 20,
                       color: item.connected

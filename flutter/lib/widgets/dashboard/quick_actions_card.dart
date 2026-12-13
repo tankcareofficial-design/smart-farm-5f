@@ -1,3 +1,4 @@
+import '../../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
@@ -55,7 +56,7 @@ class QuickActionsCard extends StatelessWidget {
                       'เพิ่มและจัดการ',
                       'Add and manage',
                     ),
-                    icon: Icons.add_circle_outline_rounded,
+                    icon: AppIcons.circlePlus,
                     color: SFColors.primary,
                     onPressed: onDevicesPressed,
                   ),
@@ -68,7 +69,7 @@ class QuickActionsCard extends StatelessWidget {
                       'ตั้งค่าอินพุต',
                       'Configure inputs',
                     ),
-                    icon: Icons.sensors_rounded,
+                    icon: AppIcons.activity,
                     color: SFColors.info,
                     onPressed: onSensorsPressed,
                   ),
@@ -94,7 +95,7 @@ class QuickActionsCard extends StatelessWidget {
                       'ปิดทุกอุปกรณ์',
                       'Turn off all devices',
                     ),
-                    icon: Icons.power_settings_new_rounded,
+                    icon: AppIcons.power,
                     color: SFColors.danger,
                     onPressed: onEmergencyOffPressed,
                   ),

@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -102,7 +103,7 @@ class _AiLivePageState extends State<AiLivePage> {
           IconButton(
             tooltip: _t('ตั้งค่าแปลง', 'Set up plots'),
             onPressed: _openSetup,
-            icon: const Icon(Icons.tune_rounded),
+            icon: const Icon(AppIcons.slidersHorizontal),
           ),
         ],
       ),
@@ -116,7 +117,7 @@ class _AiLivePageState extends State<AiLivePage> {
                   FadeSlideIn(
                     child: SFCard(
                       child: Column(children: <Widget>[
-                        const Icon(Icons.auto_awesome_rounded, size: 40, color: kAiFg),
+                        const Icon(AppIcons.sparkles, size: 40, color: kAiFg),
                         const SizedBox(height: 8),
                         Text(_t('ยังไม่มีแปลงที่ให้ AI ดูแล', 'No plots for the AI yet'),
                             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
@@ -129,7 +130,7 @@ class _AiLivePageState extends State<AiLivePage> {
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _openSetup,
-                          icon: const Icon(Icons.add_rounded),
+                          icon: const Icon(AppIcons.plus),
                           label: Text(_t('ตั้งค่าแปลงให้ AI', 'Set up a plot')),
                         ),
                       ]),
@@ -295,7 +296,7 @@ class _MistRow extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(color: kAiBg, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.cloud_rounded, color: kAiFg),
+          child: const Icon(AppIcons.cloud, color: kAiFg),
         ),
         const SizedBox(width: 10),
         Expanded(

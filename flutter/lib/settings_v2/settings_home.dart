@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../ai/ai_live_page.dart';
@@ -33,14 +34,14 @@ class InstallerScreen extends StatelessWidget {
         SectionTitle(t('อุปกรณ์และเซ็นเซอร์', 'Devices and sensors')),
         MenuGroup(children: <Widget>[
           MenuRow(
-            icon: Icons.electrical_services_rounded,
+            icon: AppIcons.plug,
             color: kLeaf,
             title: t('อุปกรณ์และรีเลย์ 8 ช่อง (แบบเดิม)', 'Devices and 8 relays (classic)'),
             subtitle: t('ตั้งชื่อ ตั้งเวลา เงื่อนไข', 'Names, schedules, conditions'),
             onTap: () => _push(context, DevicesScreen(store: devices, sensorStore: sensors, controller: controller)),
           ),
           MenuRow(
-            icon: Icons.sensors_rounded,
+            icon: AppIcons.activity,
             color: kWater,
             title: t('เซ็นเซอร์', 'Sensors'),
             subtitle: t('อุณหภูมิ ความชื้น และค่าที่ใช้ในเงื่อนไข', 'Climate and values used in conditions'),
@@ -58,20 +59,20 @@ class InstallerScreen extends StatelessWidget {
         SectionTitle(t('AI และข้อมูล', 'AI and data')),
         MenuGroup(children: <Widget>[
           MenuRow(
-            icon: Icons.auto_awesome_rounded,
+            icon: AppIcons.sparkles,
             color: kTeal,
             title: t('AI คิดสด', 'Live AI'),
             subtitle: t('ดูทุกขั้นที่ AI ใช้ตัดสินใจ', 'Every step the AI uses to decide'),
             onTap: () => _push(context, AiLivePage(controller: controller)),
           ),
           MenuRow(
-            icon: Icons.foggy,
+            icon: AppIcons.cloudFog,
             color: kWater,
             title: t('โหมดพ่นหมอก (ค่าละเอียด)', 'Misting (details)'),
             onTap: () => _push(context, MistPage(controller: controller)),
           ),
           MenuRow(
-            icon: Icons.dataset_rounded,
+            icon: AppIcons.database,
             color: kSoil,
             title: t('ข้อมูลสำหรับเทรน AI', 'Data for AI training'),
             subtitle: t('จดทุก 10 นาที · ดาวน์โหลด CSV', 'Every 10 min · CSV download'),

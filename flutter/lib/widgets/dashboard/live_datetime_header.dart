@@ -1,3 +1,4 @@
+import '../../core/ui/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -94,7 +95,7 @@ class _LiveDateTimeHeaderState extends State<LiveDateTimeHeader> {
               'assets/icon/app_icon.png',
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
-                return const Icon(Icons.eco_rounded, color: SFColors.primary);
+                return const Icon(AppIcons.leaf, color: SFColors.primary);
               },
             ),
           ),

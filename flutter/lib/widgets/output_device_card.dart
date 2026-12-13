@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
@@ -97,7 +98,7 @@ class OutputDeviceCard extends StatelessWidget {
                       value: 'edit',
                       child: Row(
                         children: [
-                          const Icon(Icons.edit_outlined),
+                          const Icon(AppIcons.pencil),
                           const SizedBox(width: 10),
                           Text(context.l10n.text('แก้ไข', 'Edit')),
                         ],
@@ -108,7 +109,7 @@ class OutputDeviceCard extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.delete_outline_rounded,
+                            AppIcons.trash2,
                             color: colors.error,
                           ),
                           const SizedBox(width: 10),

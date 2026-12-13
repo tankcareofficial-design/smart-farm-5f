@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
@@ -8,9 +9,7 @@ import '../services/farm_health_engine.dart';
 import '../stores/device_store.dart';
 import '../stores/sensor_store.dart';
 import '../stores/settings_store.dart';
-import 'crop_profiles_screen.dart';
 import 'sensor_screen.dart';
-import 'irrigation_zones_screen.dart';
 import '../widgets/dashboard/dashboard_overview_widgets.dart';
 import '../widgets/dashboard/live_datetime_header.dart';
 import '../home/farm_status_text.dart';
@@ -158,7 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: <Widget>[
-                            const Icon(Icons.warning_amber_rounded),
+                            const Icon(AppIcons.triangleAlert),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -311,7 +310,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         onPressed: () => _handleEmergency(context),
-                        icon: const Icon(Icons.power_settings_new_rounded),
+                        icon: const Icon(AppIcons.power),
                         label: Text(
                           farmState.emergencyActive
                               ? context.l10n.text('ปลดล็อกหยุดฉุกเฉิน', 'Release emergency stop')
@@ -330,37 +329,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                         child: ExpansionTile(
                           key: const Key('home-more-tools'),
-                          leading: const Icon(Icons.widgets_outlined),
-                          title: Text(context.l10n.text('เครื่องมือเพิ่มเติม', 'More tools'),
+                          leading: const Icon(AppIcons.history),
+                          title: Text(context.l10n.text('เหตุการณ์ล่าสุด', 'Recent events'),
                               style: const TextStyle(fontWeight: FontWeight.w800)),
                           subtitle: Text(context.l10n.text(
-                            'ชุดค่าปลูกผัก โซนให้น้ำ และบันทึกเหตุการณ์',
-                            'Crop presets, zones and event log',
+                            'ดูว่าเกิดอะไรขึ้นกับกล่องและอุปกรณ์',
+                            'What happened to the box and devices',
                           )),
                           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           children: <Widget>[
-                            ListTile(
-                              key: const Key('open-crop-presets'),
-                              leading: const Icon(Icons.eco_rounded),
-                              title: Text(context.l10n.text('ชุดค่าแนะนำสำหรับปลูกผัก', 'Crop growing recommendations')),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(builder: (_) => const CropProfilesScreen()),
-                              ),
-                            ),
-                            ListTile(
-                              key: const Key('open-irrigation-zones'),
-                              leading: const Icon(Icons.account_tree_outlined),
-                              title: Text(context.l10n.text('ออกแบบโซนให้น้ำ', 'Plan watering zones')),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => IrrigationZonesScreen(
-                                    existingDeviceChannels: widget.store.outputs.map((d) => d.channel).toSet(),
-                                  ),
-                                ),
-                              ),
-                            ),
                             DashboardAlertCard(
                               alerts: health.alerts,
                               status: farmState.controllerStatus,

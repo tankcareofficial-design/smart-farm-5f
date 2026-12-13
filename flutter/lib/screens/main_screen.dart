@@ -128,11 +128,11 @@ class _MainScreenState extends State<MainScreen> {
         index: selectedIndex,
         onTap: _selectPage,
         items: <NavItem>[
-          NavItem(Icons.home_outlined, Icons.home_rounded, l10n.text('หน้าหลัก', 'Home')),
-          NavItem(Icons.toggle_off_outlined, Icons.toggle_on_rounded, l10n.text('อุปกรณ์', 'Devices')),
-          NavItem(Icons.insights_outlined, Icons.insights_rounded, l10n.text('กราฟ', 'Charts')),
-          NavItem(Icons.videocam_outlined, Icons.videocam_rounded, l10n.text('กล้อง', 'Cameras')),
-          NavItem(Icons.tune_outlined, Icons.tune_rounded, l10n.text('ตั้งค่า', 'Settings')),
+          NavItem(AppIcons.house, AppIcons.house, l10n.text('หน้าหลัก', 'Home')),
+          NavItem(AppIcons.toggleLeft, AppIcons.toggleRight, l10n.text('อุปกรณ์', 'Devices')),
+          NavItem(AppIcons.trendingUp, AppIcons.trendingUp, l10n.text('กราฟ', 'Charts')),
+          NavItem(AppIcons.video, AppIcons.video, l10n.text('กล้อง', 'Cameras')),
+          NavItem(AppIcons.slidersHorizontal, AppIcons.slidersHorizontal, l10n.text('ตั้งค่า', 'Settings')),
         ],
       ),
     );

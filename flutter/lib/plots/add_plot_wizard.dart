@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../ai/ai_explain.dart';
@@ -153,7 +154,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: _t('ปิด', 'Close'),
-          icon: const Icon(Icons.close_rounded),
+          icon: const Icon(AppIcons.x),
           onPressed: () => Navigator.of(context).pop(false),
         ),
         title: Text(_t('เพิ่มแปลงปลูก · ขั้น ${_step + 1} จาก 4', 'Add a plot · step ${_step + 1} of 4'), style: theme.textTheme.titleSmall),
@@ -262,7 +263,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
               if (sub != null) Text(sub, style: theme.textTheme.bodySmall),
             ]),
           ),
-          if (selected) Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary),
+          if (selected) Icon(AppIcons.circleCheck, color: theme.colorScheme.primary),
         ]),
       ),
     );
@@ -295,7 +296,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
   List<Widget> _bedStep() => <Widget>[
         _choice(
           selected: _bed == _Bed.bed,
-          icon: Icons.grass_rounded,
+          icon: AppIcons.sprout,
           title: _t('แปลงดิน', 'Garden bed'),
           sub: _t('คิดพื้นที่ราว 1 ตร.ม. ต่อปั๊ม', 'About 1 m² per pump'),
           onTap: () => setState(() => _bed = _Bed.bed),
@@ -303,7 +304,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
         const SizedBox(height: 8),
         _choice(
           selected: _bed == _Bed.pot,
-          icon: Icons.yard_rounded,
+          icon: AppIcons.sprout,
           title: _t('กระถาง', 'Pots'),
           sub: _t('น้ำต่อรอบน้อยกว่า', 'Less water per run'),
           onTap: () => setState(() => _bed = _Bed.pot),
@@ -316,7 +317,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
     return <Widget>[
       _choice(
         selected: _water == _Water.pump,
-        icon: Icons.water_drop_rounded,
+        icon: AppIcons.droplet,
         title: _t('ปั๊มน้ำรดแปลง', 'Watering pump'),
         sub: _t('AI รดเมื่อดินแห้ง ตามชนิดพืช', 'AI waters when the soil dries'),
         onTap: () => setState(() => _water = _Water.pump),
@@ -324,7 +325,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
       const SizedBox(height: 8),
       _choice(
         selected: _water == _Water.mist,
-        icon: Icons.cloud_rounded,
+        icon: AppIcons.cloud,
         title: _t('พ่นหมอกลดร้อน', 'Cooling mister'),
         sub: _t('พ่นเมื่อร้อนและอากาศแห้ง งดเมื่อชื้นหรือฝน', 'Mists when hot and dry'),
         onTap: () => setState(() => _water = _Water.mist),
@@ -401,8 +402,8 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
       SFCard(
         child: Column(children: <Widget>[
           if (!mist) row(Icons.spa_rounded, _t('พืช', 'Crop'), cropName(_crop, thai: _thai)),
-          if (!mist) row(Icons.grass_rounded, _t('ปลูกแบบ', 'Planted in'), _bed == _Bed.bed ? _t('แปลงดิน', 'Bed') : _t('กระถาง', 'Pots')),
-          row(mist ? Icons.cloud_rounded : Icons.water_drop_rounded, _t('ให้น้ำด้วย', 'Water by'),
+          if (!mist) row(AppIcons.sprout, _t('ปลูกแบบ', 'Planted in'), _bed == _Bed.bed ? _t('แปลงดิน', 'Bed') : _t('กระถาง', 'Pots')),
+          row(mist ? AppIcons.cloud : AppIcons.droplet, _t('ให้น้ำด้วย', 'Water by'),
               '${mist ? _t('พ่นหมอก', 'Mister') : _t('ปั๊มน้ำ', 'Pump')} · ${_t('ช่อง', 'ch')} $_channel'),
         ]),
       ),
@@ -412,7 +413,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
         decoration: BoxDecoration(color: kAiBg, borderRadius: BorderRadius.circular(22)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
           Row(children: <Widget>[
-            const Icon(Icons.auto_awesome_rounded, color: kAiFg),
+            const Icon(AppIcons.sparkles, color: kAiFg),
             const SizedBox(width: 8),
             Text(_t('แผนที่ AI จะใช้', 'The AI plan'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF04342C))),
           ]),
@@ -436,7 +437,7 @@ class _AddPlotWizardState extends State<AddPlotWizard> {
         const SizedBox(height: 8),
         _choice(
           selected: !_act,
-          icon: Icons.lightbulb_outline_rounded,
+          icon: AppIcons.lightbulb,
           title: _t('แนะนำอย่างเดียว', 'Suggest only'),
           sub: _t('AI บอกเมื่อควรรด แต่คุณกดเอง', 'The AI suggests; you switch the pump'),
           onTap: () => setState(() => _act = false),

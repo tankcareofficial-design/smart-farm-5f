@@ -1,3 +1,4 @@
+import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../ai/ai_live_page.dart';
@@ -22,7 +23,7 @@ class HomePlotsPreview extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(color: const Color(0xFFEAF3DE), borderRadius: BorderRadius.circular(15)),
-            child: const Icon(Icons.add_rounded, color: Color(0xFF3B6D11)),
+            child: const Icon(AppIcons.plus, color: Color(0xFF3B6D11)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -32,7 +33,7 @@ class HomePlotsPreview extends StatelessWidget {
                   style: theme.textTheme.bodySmall),
             ]),
           ),
-          const Icon(Icons.chevron_right_rounded),
+          const Icon(AppIcons.chevronRight),
         ]),
       );
     }
@@ -53,7 +54,7 @@ class HomePlotsPreview extends StatelessWidget {
                     color: p.kind == PlotKind.mist ? kAiBg : const Color(0xFFEAF3DE),
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Icon(p.kind == PlotKind.mist ? Icons.cloud_rounded : Icons.spa_rounded,
+                  child: Icon(p.kind == PlotKind.mist ? AppIcons.cloud : Icons.spa_rounded,
                       color: p.kind == PlotKind.mist ? kAiFg : const Color(0xFF3B6D11)),
                 ),
                 const SizedBox(width: 12),
