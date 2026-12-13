@@ -106,6 +106,18 @@ class FarmState {
               : SensorLiveState.stale,
           updatedAt: controller.lastUpdated,
         ),
+      if (controller.waterLevel != null)
+        SensorReading(
+          id: 'waterLevel',
+          type: SensorType.waterLevel,
+          name: 'Water level',
+          unit: '%',
+          value: controller.waterLevel,
+          state: controller.connected
+              ? SensorLiveState.live
+              : SensorLiveState.stale,
+          updatedAt: controller.lastUpdated,
+        ),
     ];
 
     final controllerEvents = controller.logEntries

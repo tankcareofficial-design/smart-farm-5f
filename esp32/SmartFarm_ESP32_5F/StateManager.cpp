@@ -126,6 +126,8 @@ bool StateManager::readDs3231Temperature(float &value) {
 }
 
 float StateManager::soilMoisture() const { return _soil; }
+// ระดับน้ำ % จาก JSN-SR04T (NAN ถ้าไม่มีสัญญาณ echo ภายใน 10 วินาที)
+float StateManager::waterLevel() const { return ExtraSensors::waterPercent(); }
 float StateManager::temperature() const { return _temperature; }
 float StateManager::humidity() const { return _humidity; }
 bool StateManager::hasHumidity() const { return _hasHumidity; }

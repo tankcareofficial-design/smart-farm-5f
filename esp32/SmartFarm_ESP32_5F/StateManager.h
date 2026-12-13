@@ -11,6 +11,7 @@ class StateManager {
   void begin(RelayManager &relayManager, AutomationEngine &automationEngine);
   void update(Protocol &protocol);
   float soilMoisture() const;
+  float waterLevel() const;
   float temperature() const;
   float humidity() const;
   bool hasHumidity() const;

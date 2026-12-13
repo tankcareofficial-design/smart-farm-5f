@@ -125,6 +125,7 @@ class SmartFarmController extends ChangeNotifier {
   DateTime? lastUpdated;
 
   double? soilMoisture;
+  double? waterLevel;
   double? temperature;
   double? humidity;
 
@@ -864,6 +865,7 @@ class SmartFarmController extends ChangeNotifier {
     final metrics = data['metrics'];
     if (metrics is Map) {
       soilMoisture = _toDouble(metrics['soilMoisture']);
+      waterLevel = _toDouble(metrics['waterLevel']);
       temperature = _toDouble(metrics['temperature']);
       humidity = _toDouble(metrics['humidity']);
     }

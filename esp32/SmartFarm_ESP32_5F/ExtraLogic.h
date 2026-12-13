@@ -58,6 +58,15 @@ inline float waterPercent(float distCm, float emptyCm, float fullCm) {
 // ขา ADC ลอย/ไม่ได้ต่อ อ่านได้ค่าต่ำมาก (หลักสิบ) ส่วนเซ็นเซอร์ที่ต่ออยู่ไม่ลงต่ำกว่านี้ -> ถือว่าไม่มีเซ็นเซอร์
 inline bool soilRawPlausible(float raw) { return !isnan(raw) && raw >= 100.0f; }
 
+// ขาลอยจะตามตัวดึงภายใน: ดึงลง (pulldown) ได้ต่ำ ดึงขึ้น (pullup) ได้สูง ต่างกันมาก
+// เซ็นเซอร์ที่ต่ออยู่ขับขาเอง อ่านทั้งสองแบบได้ค่าใกล้กัน -> ถือว่ามีเซ็นเซอร์จริง
+static constexpr float SOIL_PULL_MAX_DELTA = 800.0f;
+inline bool soilDrivenBySensor(float rawPulldown, float rawPullup) {
+  if (isnan(rawPulldown) || isnan(rawPullup)) return false;
+  const float d = rawPullup - rawPulldown;
+  return (d < 0 ? -d : d) < SOIL_PULL_MAX_DELTA;
+}
+
 // ความชื้นดิน %: ค่าแห้ง/เปียกจากการคาลิเบรต (ค่าแห้งสูงกว่าเปียกสำหรับเซ็นเซอร์แบบความต้านทาน/ capacitive)
 inline float soilPercent(float raw, float dry, float wet) {
   if (isnan(raw) || dry == wet) return NAN;

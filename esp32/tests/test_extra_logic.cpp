@@ -42,6 +42,9 @@ int main() {
   CHECK(isnan(soilPercent(2000, 2000, 2000)));
   // ขา ADC ลอย (ค่าหลักสิบ) = ไม่มีเซ็นเซอร์; ค่าปกติและแห้งจัดผ่าน
   CHECK(!soilRawPlausible(26.0f)); CHECK(!soilRawPlausible(NAN)); CHECK(soilRawPlausible(1200.0f)); CHECK(soilRawPlausible(4095.0f));
+  // ตรวจขาลอย: ขาลอยตามตัวดึง (ต่างกันมาก) vs เซ็นเซอร์ขับขา (ใกล้กัน)
+  CHECK(!soilDrivenBySensor(20.0f, 4095.0f)); CHECK(!soilDrivenBySensor(NAN, 2000.0f));
+  CHECK(soilDrivenBySensor(2100.0f, 2150.0f)); CHECK(soilDrivenBySensor(2150.0f, 2100.0f));
   if (fails == 0) printf("test_extra_logic PASS\n");
   return fails ? 1 : 0;
 }

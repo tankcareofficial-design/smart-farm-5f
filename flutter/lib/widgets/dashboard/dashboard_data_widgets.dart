@@ -287,7 +287,8 @@ class _DashboardSensorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = data.config;
     final reading = data.reading;
-    final enabled = config?.enabled ?? false;
+    // ยังไม่ลงทะเบียนเซ็นเซอร์ แต่กล่องส่งค่ามาแล้ว -> แสดงค่านั้นเลย
+    final enabled = config?.enabled ?? true;
     final hasValue = enabled && reading?.value != null;
     final presentation = _presentationFor(
       context,
@@ -385,8 +386,9 @@ class _DashboardSensorCard extends StatelessWidget {
     required bool storeLoading,
   }) {
     final metadata = _metadataFor(context, type);
+    final boxSendsValue = connected && reading?.value != null;
 
-    if (storeLoading && config == null) {
+    if (storeLoading && config == null && !boxSendsValue) {
       return metadata.copyWith(
         valueText: context.l10n.text('ไม่มีข้อมูล', 'No data'),
         detailText: context.l10n.text(
@@ -399,7 +401,7 @@ class _DashboardSensorCard extends StatelessWidget {
       );
     }
 
-    if (config == null) {
+    if (config == null && !boxSendsValue) {
       return metadata.copyWith(
         valueText: context.l10n.text('ไม่มีข้อมูล', 'No data'),
         detailText: context.l10n.text(
@@ -412,7 +414,7 @@ class _DashboardSensorCard extends StatelessWidget {
       );
     }
 
-    if (!config.enabled) {
+    if (config != null && !config.enabled) {
       return metadata.copyWith(
         valueText: context.l10n.text('ปิดใช้งาน', 'Disabled'),
         detailText: config.inputId,

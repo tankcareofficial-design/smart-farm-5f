@@ -241,6 +241,11 @@ void WiFiTransport::handleState() {
   } else {
     metrics["humidity"] = nullptr;
   }
+  if (!isnan(_stateManager->waterLevel())) {
+    metrics["waterLevel"] = serialized(String(_stateManager->waterLevel(), 1));
+  } else {
+    metrics["waterLevel"] = nullptr;
+  }
 
   JsonArray accessories = response["accessories"].to<JsonArray>();
   writeAccessoryManifest(accessories);

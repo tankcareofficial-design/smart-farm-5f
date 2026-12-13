@@ -239,6 +239,9 @@ void Protocol::handleGetState(JsonDocument &request) {
   if (_stateManager->hasHumidity() && !isnan(_stateManager->humidity()))
     metrics["humidity"] = serialized(String(_stateManager->humidity(), 2));
   else metrics["humidity"] = nullptr;
+  if (!isnan(_stateManager->waterLevel()))
+    metrics["waterLevel"] = serialized(String(_stateManager->waterLevel(), 1));
+  else metrics["waterLevel"] = nullptr;
   response["wifiClientCount"] = WiFi.softAPgetStationNum();
   JsonArray relays = response["relays"].to<JsonArray>(); _relayManager->writeJson(relays);
   JsonArray rules = response["automationRules"].to<JsonArray>(); _automationEngine->writeRulesJson(rules);

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_farm/models/farm_state.dart';
+import 'package:smart_farm/models/sensor_model.dart';
+import 'package:smart_farm/models/sensor_reading.dart';
+import 'package:smart_farm/stores/sensor_store.dart';
 import 'package:smart_farm/widgets/dashboard/dashboard_data_widgets.dart';
 import 'package:smart_farm/widgets/dashboard/dashboard_overview_widgets.dart';
 
@@ -36,5 +39,35 @@ void main() {
     expect(find.text('ระบบควบคุมฟาร์ม'), findsOneWidget);
     expect(find.text('ออฟไลน์'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('environment cards show box values even before a sensor is registered',
+      (tester) async {
+    final state = FarmState.empty.copyWith(
+      connected: true,
+      sensorReadings: <SensorReading>[
+        SensorReading(
+          id: 'temperature',
+          type: SensorType.temperature,
+          name: 'Temperature',
+          unit: '°C',
+          value: 31.5,
+          state: SensorLiveState.live,
+          updatedAt: DateTime.now(),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      host(
+        DashboardSensorGrid(
+          store: SensorStore(),
+          state: state,
+          onAdd: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('31.5 °C'), findsOneWidget);
+    expect(find.text('ยังไม่ได้ติดตั้งเซ็นเซอร์'), findsNWidgets(3));
   });
 }
