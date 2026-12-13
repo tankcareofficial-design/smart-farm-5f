@@ -109,12 +109,13 @@ class GardenGeometry {
   final int cols;
   final int rows;
 
-  static const double topH = 66; // แถบถังน้ำด้านบน
+  static const double topH = 58; // แถบถังน้ำด้านบน
   static const double bottomPad = 10;
   static const double valveW = 36;
   static const double valveH = 44;
+  static const double valveTagH = 20; // ป้ายเปิด/ปิดใต้วาล์ว
 
-  static double heightFor(int count, {double zoneH = 100}) => topH + gardenRows(count) * zoneH + bottomPad;
+  static double heightFor(int count, {double zoneH = 96}) => topH + gardenRows(count) * zoneH + bottomPad;
 
   double get zoneH => (size.height - topH - bottomPad) / rows;
 

@@ -95,7 +95,7 @@ class _GardenCardState extends State<GardenCard> {
                   zones: zones,
                   rainSoon: rain >= 60,
                   soundOn: _sound,
-                  zoneHeight: widget.full ? 118 : 100,
+                  zoneHeight: widget.full ? 112 : 96,
                   onTapZone: (z) => _openZone(context, z),
                 ),
               if (zones.isNotEmpty)

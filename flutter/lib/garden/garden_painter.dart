@@ -35,6 +35,7 @@ class GardenPainter extends CustomPainter {
     required this.progress,
     required this.night,
     required this.rainSoon,
+    this.thai = true,
   }) : super(repaint: progress);
 
   final List<GardenZone> zones;
@@ -42,6 +43,7 @@ class GardenPainter extends CustomPainter {
   final Animation<double> progress;
   final bool night;
   final bool rainSoon;
+  final bool thai;
 
   final Map<String, TextPainter> _text = <String, TextPainter>{};
 
@@ -66,9 +68,6 @@ class GardenPainter extends CustomPainter {
     for (var i = 0; i < zones.length; i++) {
       _control(canvas, g, i, zones[i], t);
     }
-    if (night) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF0B1B3A).withValues(alpha: .20));
-    }
     canvas.restore();
   }
 
@@ -76,12 +75,19 @@ class GardenPainter extends CustomPainter {
 
   void _background(Canvas canvas, Size size, double t) {
     final grass = Paint()
-      ..shader = const LinearGradient(
+      ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: <Color>[Color(0xFFE6F4E1), Color(0xFFCFE8C7)],
+        colors: night
+            ? const <Color>[Color(0xFFD3E2DA), Color(0xFFBFD3C8)]
+            : const <Color>[Color(0xFFE6F4E1), Color(0xFFCFE8C7)],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, grass);
+    // แถบหญ้าตัดสลับเฉด ให้พื้นดูมีมิติ ไม่เป็นสีเรียบ
+    final stripe = Paint()..color = Colors.white.withValues(alpha: .10);
+    for (var y = GardenGeometry.topH; y < size.height; y += 28) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 14), stripe);
+    }
 
     final sky = Rect.fromLTWH(0, 0, size.width, GardenGeometry.topH - 6);
     final skyPaint = Paint()
@@ -302,17 +308,17 @@ class GardenPainter extends CustomPainter {
         ..color = frame,
     );
 
-    final lineY = r.top + 44;
-    final areaTop = r.top + 50;
+    final lineY = r.top + 42;
+    final areaTop = r.top + 46;
     final areaBottom = r.bottom - 8;
     final areaH = areaBottom - areaTop;
 
     switch (z.kind) {
       case GardenKind.water:
-        _plants(canvas, r, areaTop, areaH, t, open);
+        _plants(canvas, r, areaTop, areaH, t, open, z.channel);
         _drip(canvas, r, lineY, areaH, t, open);
       case GardenKind.mist:
-        _plants(canvas, r, areaTop, areaH, t, open);
+        _plants(canvas, r, areaTop, areaH, t, open, z.channel);
         _mist(canvas, r, areaBottom, lineY, t, open);
       case GardenKind.fan:
         _fan(canvas, r, areaTop, areaBottom, z, open);
@@ -322,34 +328,66 @@ class GardenPainter extends CustomPainter {
     _label(canvas, r, z);
   }
 
-  void _plants(Canvas canvas, Rect r, double areaTop, double areaH, double t, double open) {
+  void _plants(Canvas canvas, Rect r, double areaTop, double areaH, double t, double open, int seed) {
     if (areaH < 14) return;
     final rowsN = areaH >= 34 ? 2 : 1;
     final perRow = ((r.width - 20) / 26).floor().clamp(2, 7);
+    // ร่องดิน
+    final furrow = Paint()
+      ..color = Colors.black.withValues(alpha: .10)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var rr = 0; rr < rowsN; rr++) {
+      final y = areaTop + areaH * (rr + .5) / rowsN + 6;
+      canvas.drawLine(Offset(r.left + 8, y), Offset(r.right - 8, y), furrow);
+    }
     for (var rr = 0; rr < rowsN; rr++) {
       final y = areaTop + areaH * (rr + .5) / rowsN - 2;
       for (var k = 0; k < perRow; k++) {
         final x = r.left + 10 + (r.width - 20) * (k + .5) / perRow;
         final sway = math.sin(t * 2 * math.pi + k * .9 + rr) * 1.4 * (.4 + open * .6);
-        _plant(canvas, x, y, 1 + open * .12, sway);
+        final h = (seed * 7 + k * 5 + rr * 3) % 4; // 0–3 ขนาด/ชนิดต่างกัน
+        _plant(canvas, x, y, (.85 + h * .1) * (1 + open * .12), sway, (seed + k + rr) % 3);
       }
     }
   }
 
-  void _plant(Canvas canvas, double x, double y, double s, double sway) {
+  /// แบบ 0 = ใบกอ, 1 = ต้นสูง, 2 = หัวกลม (กะหล่ำ/ผักสลัด)
+  void _plant(Canvas canvas, double x, double y, double s, double sway, int style) {
     canvas.drawOval(
       Rect.fromCenter(center: Offset(x, y + 6), width: 14 * s, height: 5),
       Paint()..color = Colors.black.withValues(alpha: .16),
     );
-    for (final a in const <double>[-0.7, 0.0, 0.7]) {
-      canvas.save();
-      canvas.translate(x, y + 4);
-      canvas.rotate(a + sway * .03);
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(0, -6 * s), width: 6 * s, height: 12 * s),
-        Paint()..color = a == 0 ? kLeafBright : kLeaf,
-      );
-      canvas.restore();
+    switch (style) {
+      case 1:
+        final stem = Paint()
+          ..color = kLeaf
+          ..strokeWidth = 2.2 * s
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(x, y + 5), Offset(x + sway * .6, y - 8 * s), stem);
+        for (final a in const <double>[-0.9, 0.9]) {
+          canvas.save();
+          canvas.translate(x + sway * .3, y - 2 * s);
+          canvas.rotate(a);
+          canvas.drawOval(Rect.fromCenter(center: Offset(0, -5 * s), width: 5 * s, height: 10 * s), Paint()..color = kLeafBright);
+          canvas.restore();
+        }
+        canvas.drawCircle(Offset(x + sway * .6, y - 9 * s), 3 * s, Paint()..color = kLeafLight);
+      case 2:
+        canvas.drawCircle(Offset(x + sway * .2, y), 6.5 * s, Paint()..color = kLeaf);
+        canvas.drawCircle(Offset(x + sway * .2 - 1, y - 1), 4.2 * s, Paint()..color = kLeafBright);
+        canvas.drawCircle(Offset(x + sway * .2 - 2, y - 2), 1.8 * s, Paint()..color = kLeafLight);
+      default:
+        for (final a in const <double>[-0.7, 0.0, 0.7]) {
+          canvas.save();
+          canvas.translate(x, y + 4);
+          canvas.rotate(a + sway * .03);
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(0, -6 * s), width: 6 * s, height: 12 * s),
+            Paint()..color = a == 0 ? kLeafBright : kLeaf,
+          );
+          canvas.restore();
+        }
     }
   }
 
@@ -396,8 +434,8 @@ class GardenPainter extends CustomPainter {
   }
 
   void _fan(Canvas canvas, Rect r, double areaTop, double areaBottom, GardenZone z, double open) {
-    final c = Offset(r.center.dx, math.max(areaTop + 6, (areaTop + areaBottom) / 2));
-    final rad = math.min(16.0, math.max(8.0, (areaBottom - areaTop) / 2 - 1));
+    final c = Offset(r.right - 44, r.center.dy + 4);
+    final rad = 22.0;
     canvas.drawCircle(c, rad + 2, Paint()..color = const Color(0xFFC9D2CD));
     canvas.drawCircle(c, rad + 2, Paint()
       ..style = PaintingStyle.stroke
@@ -418,20 +456,20 @@ class GardenPainter extends CustomPainter {
   }
 
   void _lamp(Canvas canvas, Rect r, double areaTop, double areaBottom, double open) {
-    final c = Offset(r.center.dx, math.max(areaTop + 6, (areaTop + areaBottom) / 2));
+    final c = Offset(r.right - 44, r.center.dy + 2);
     if (open > .02) {
       canvas.drawCircle(
         c,
-        46,
+        56,
         Paint()
           ..shader = RadialGradient(
             colors: <Color>[const Color(0xFFFFE08A).withValues(alpha: .75 * open), const Color(0x00FFE08A)],
-          ).createShader(Rect.fromCircle(center: c, radius: 46)),
+          ).createShader(Rect.fromCircle(center: c, radius: 56)),
       );
     }
-    canvas.drawCircle(c, 8, Paint()..color = Color.lerp(const Color(0xFFBDBDBD), const Color(0xFFFFD54F), open)!);
+    canvas.drawCircle(c, 14, Paint()..color = Color.lerp(const Color(0xFFBDBDBD), const Color(0xFFFFD54F), open)!);
     canvas.drawRect(
-      Rect.fromCenter(center: c.translate(0, 10), width: 8, height: 4),
+      Rect.fromCenter(center: c.translate(0, 17), width: 12, height: 5),
       Paint()..color = const Color(0xFF7F8B86),
     );
   }
@@ -440,13 +478,13 @@ class GardenPainter extends CustomPainter {
   void _label(Canvas canvas, Rect r, GardenZone z) {
     final maxW = r.width - 52;
     if (maxW < 30) return;
-    final name = _tp(z.name, 12, kForest, FontWeight.w800, maxW);
-    final stColor = z.on ? kLeaf : const Color(0xFF6B7F72);
-    final status = _tp(z.status, 10.5, stColor, FontWeight.w700, maxW);
+    final name = _tp(z.name, 13, kForest, FontWeight.w800, maxW);
+    final stColor = z.on ? const Color(0xFF1B5E20) : const Color(0xFF4A5D52);
+    final status = _tp(z.status, 11.5, stColor, FontWeight.w700, maxW);
     final w = math.max(name.width, status.width) + 14;
     final h = name.height + status.height + 8;
     final chip = RRect.fromRectAndRadius(Rect.fromLTWH(r.left + 6, r.top + 6, w, h), const Radius.circular(9));
-    canvas.drawRRect(chip, Paint()..color = Colors.white.withValues(alpha: .93));
+    canvas.drawRRect(chip, Paint()..color = Colors.white);
     name.paint(canvas, Offset(r.left + 13, r.top + 9));
     status.paint(canvas, Offset(r.left + 13, r.top + 9 + name.height + 1));
 
@@ -456,13 +494,13 @@ class GardenPainter extends CustomPainter {
     n.paint(canvas, badge - Offset(n.width / 2, n.height / 2));
 
     if (r.width > 200) {
-      final tag = _tp(z.tag, 10.5, z.tag == 'AI' ? kLeaf : const Color(0xFF455A4E), FontWeight.w800, 80);
+      final tag = _tp(z.tag, 10.5, z.tag == 'AI' ? const Color(0xFF1B5E20) : const Color(0xFF3B4F43), FontWeight.w800, 80);
       final tw = tag.width + 14;
       final pill = RRect.fromRectAndRadius(
         Rect.fromLTWH(r.right - 13 - 9 - 6 - tw, r.top + 14 - 9, tw, 18),
         const Radius.circular(9),
       );
-      canvas.drawRRect(pill, Paint()..color = Colors.white.withValues(alpha: .93));
+      canvas.drawRRect(pill, Paint()..color = Colors.white);
       tag.paint(canvas, Offset(pill.left + 7, pill.top + (18 - tag.height) / 2));
     }
   }
@@ -478,6 +516,20 @@ class GardenPainter extends CustomPainter {
     } else {
       _relayBox(canvas, v, open, pulse);
     }
+    _stateTag(canvas, v, open);
+  }
+
+  /// ป้าย "เปิด/ปิด" ใต้วาล์ว เห็นสถานะชัดไม่ต้องเดาจากสี LED
+  void _stateTag(Canvas canvas, Rect v, double open) {
+    final on = open > .5;
+    final tp = _tp(on ? (thai ? 'เปิด' : 'ON') : (thai ? 'ปิด' : 'OFF'), 11, Colors.white, FontWeight.w800, 40);
+    final w = math.max(34.0, tp.width + 12);
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(v.center.dx, v.bottom + 9), width: w, height: 17),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(pill, Paint()..color = on ? const Color(0xFF1B8A3A) : const Color(0xFF5B6B63));
+    tp.paint(canvas, Offset(pill.center.dx - tp.width / 2, pill.center.dy - tp.height / 2));
   }
 
   void _led(Canvas canvas, Offset c, double open, double pulse) {
@@ -517,6 +569,15 @@ class GardenPainter extends CustomPainter {
     final buzz = math.sin(t * 2 * math.pi * 30) * .45 * open;
     final coil = Rect.fromLTWH(v.left + 5 + buzz, v.top + 6, v.width - 10, 20);
     canvas.drawRRect(RRect.fromRectAndRadius(coil, const Radius.circular(4)), Paint()..color = const Color(0xFF2D3640));
+    if (open > .05) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(coil.inflate(1.5), const Radius.circular(5)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF3DDC84).withValues(alpha: .55 * open + .25 * open * pulse),
+      );
+    }
     final hl = Paint()
       ..color = Colors.white.withValues(alpha: .14)
       ..strokeWidth = 1.2;

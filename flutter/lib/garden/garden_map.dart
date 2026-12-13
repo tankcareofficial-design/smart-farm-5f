@@ -34,7 +34,7 @@ class GardenMap extends StatefulWidget {
     required this.zones,
     required this.onTapZone,
     this.rainSoon = false,
-    this.zoneHeight = 100,
+    this.zoneHeight = 96,
     this.soundOn = false,
   });
 
@@ -155,6 +155,7 @@ class _GardenMapState extends State<GardenMap> with SingleTickerProviderStateMix
                     progress: _ctrl,
                     night: night,
                     rainSoon: widget.rainSoon,
+                    thai: Localizations.localeOf(context).languageCode == 'th',
                   ),
                 ),
               ),
