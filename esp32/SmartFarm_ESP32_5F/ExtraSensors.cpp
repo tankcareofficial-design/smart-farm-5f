@@ -13,7 +13,6 @@ float g_tankEmpty = 100.0f, g_tankFull = 25.0f;
 bool g_tankCal = false;
 
 float g_soilRaw = NAN, g_soilPct = NAN;
-float g_soilRawPd = NAN, g_soilRawPu = NAN;  // อ่านตอนดึงลง/ดึงขึ้น ไว้ดูว่าขาลอยไหม
 bool g_soilPresent = false;
 float g_dist[5] = {NAN, NAN, NAN, NAN, NAN};
 uint8_t g_distIdx = 0;
@@ -46,21 +45,11 @@ bool i2cRead16(uint8_t addr, uint8_t reg, bool lsbFirst, uint16_t &out) {
 void readSoil() {
   if (SOIL_SENSOR_ADC_PIN < 0) return;
   if (SOIL_POWER_PIN >= 0) { digitalWrite(SOIL_POWER_PIN, HIGH); delay(30); }  // จ่ายไฟเฉพาะตอนอ่าน ถนอมขาโลหะ
-  auto avg = [](int n) {
-    uint32_t sum = 0;
-    for (int i = 0; i < n; i++) { sum += analogRead(SOIL_SENSOR_ADC_PIN); delayMicroseconds(200); }
-    return sum / static_cast<float>(n);
-  };
-  // ตรวจว่ามีเซ็นเซอร์ขับขาจริงไหม: ขาลอยจะตามตัวดึงภายใน เซ็นเซอร์ที่ต่ออยู่จะไม่ตาม
-  pinMode(SOIL_SENSOR_ADC_PIN, INPUT_PULLDOWN); delay(2);
-  g_soilRawPd = avg(4);
-  pinMode(SOIL_SENSOR_ADC_PIN, INPUT_PULLUP); delay(2);
-  g_soilRawPu = avg(4);
-  pinMode(SOIL_SENSOR_ADC_PIN, INPUT); delay(2);  // INPUT เฉย ๆ ปิดตัวดึงทั้งคู่
-  g_soilRaw = avg(8);
+  uint32_t sum = 0;
+  for (int i = 0; i < 8; i++) { sum += analogRead(SOIL_SENSOR_ADC_PIN); delayMicroseconds(200); }
   if (SOIL_POWER_PIN >= 0) digitalWrite(SOIL_POWER_PIN, LOW);
-  g_soilPresent = extra::soilRawPlausible(g_soilRaw) &&
-                  extra::soilDrivenBySensor(g_soilRawPd, g_soilRawPu);
+  g_soilRaw = sum / 8.0f;
+  g_soilPresent = extra::soilRawPlausible(g_soilRaw);
   g_soilPct = g_soilPresent ? extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet) : NAN;
 }
 
@@ -135,8 +124,6 @@ void writeJson(JsonObject out) {
   s["pin"] = SOIL_SENSOR_ADC_PIN;
   s["present"] = g_soilPresent;
   putF(s, "raw", g_soilRaw, 0);
-  putF(s, "rawPulldown", g_soilRawPd, 0);
-  putF(s, "rawPullup", g_soilRawPu, 0);
   putF(s, "pct", g_soilPct);
   s["dry"] = (int)g_soilDry;
   s["wet"] = (int)g_soilWet;
