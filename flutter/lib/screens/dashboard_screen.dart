@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
 import '../models/farm_state.dart';
+import '../models/output_device.dart';
 import '../services/farm_health_engine.dart';
 import '../stores/device_store.dart';
 import '../stores/sensor_store.dart';
@@ -20,6 +21,7 @@ import '../ai/ai_home_card.dart';
 import '../ai/ai_store.dart';
 import '../ai/ai_live_page.dart';
 import '../garden/garden_card.dart';
+import '../home/getting_started_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -201,6 +203,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     );
                   }),
                   const SizedBox(height: 12),
+                  FadeSlideIn(
+                    delayMs: 50,
+                    child: GettingStartedCard(
+                      steps: startSteps(
+                        connected: widget.controller.connected,
+                        devices: widget.store.outputs.length,
+                        automated: _aiInUse || widget.store.outputs.any((d) => d.mode != OutputControlMode.manual),
+                        thai: Localizations.localeOf(context).languageCode == 'th',
+                      ),
+                      onGo: widget.onNavigate,
+                    ),
+                  ),
                   FadeSlideIn(delayMs: 70, child: FarmHealthCard(result: health)),
                   // AI เป็นตัวเลือก: แสดงการ์ดเฉพาะเมื่อมีอุปกรณ์ที่ให้ AI ดูแล
                   if (_aiInUse) ...<Widget>[
