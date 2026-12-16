@@ -43,6 +43,10 @@ class DashboardSensorGrid extends StatelessWidget {
     final visibleTypes = <SensorType>{
       ..._primaryTypes,
       ...configuredTypes,
+      if (state.readingForType(SensorType.light)?.value != null)
+        SensorType.light,
+      if (state.readingForType(SensorType.voltage)?.value != null)
+        SensorType.voltage,
     }.toList(growable: false);
 
     final items = visibleTypes
@@ -502,6 +506,16 @@ class _DashboardSensorCard extends StatelessWidget {
         color: SFColors.primary,
         defaultName: context.l10n.text('โซลาร์เซลล์', 'Solar'),
       ),
+      SensorType.light => _SensorPresentation(
+        icon: AppIcons.sun,
+        color: SFColors.primary,
+        defaultName: context.l10n.text('แสง', 'Light'),
+      ),
+      SensorType.voltage => _SensorPresentation(
+        icon: AppIcons.zap,
+        color: SFColors.primary,
+        defaultName: context.l10n.text('แรงดันไฟ', 'Voltage'),
+      ),
     };
   }
 
@@ -513,6 +527,8 @@ class _DashboardSensorCard extends StatelessWidget {
       SensorType.waterLevel ||
       SensorType.battery => const (0.0, 100.0),
       SensorType.solar => const (0.0, 30.0),
+      SensorType.light => const (0.0, 100000.0),
+      SensorType.voltage => const (0.0, 30.0),
     };
     if (range.$2 <= range.$1) {
       return 0;

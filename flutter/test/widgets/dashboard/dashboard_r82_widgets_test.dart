@@ -70,4 +70,37 @@ void main() {
     expect(find.text('31.5 °C'), findsOneWidget);
     expect(find.text('กำลังโหลดการตั้งค่าเซ็นเซอร์'), findsNWidgets(3));
   });
+
+  testWidgets('light and voltage cards appear when the box sends them',
+      (tester) async {
+    SensorReading reading(String id, SensorType type, String unit, double v) =>
+        SensorReading(
+          id: id,
+          type: type,
+          name: id,
+          unit: unit,
+          value: v,
+          state: SensorLiveState.live,
+          updatedAt: DateTime.now(),
+        );
+    final state = FarmState.empty.copyWith(
+      connected: true,
+      sensorReadings: <SensorReading>[
+        reading('lux', SensorType.light, 'lux', 1200),
+        reading('busVolts', SensorType.voltage, 'V', 12.4),
+      ],
+    );
+    await tester.pumpWidget(
+      host(
+        DashboardSensorGrid(
+          store: SensorStore(),
+          state: state,
+          onAdd: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('1200 lux'), findsOneWidget);
+    expect(find.text('12.4 V'), findsOneWidget);
+  });
 }

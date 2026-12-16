@@ -336,6 +336,10 @@ class SensorScreen extends StatelessWidget {
         return AppIcons.batteryCharging;
       case SensorType.solar:
         return AppIcons.sun;
+      case SensorType.light:
+        return AppIcons.sun;
+      case SensorType.voltage:
+        return AppIcons.zap;
     }
   }
 }

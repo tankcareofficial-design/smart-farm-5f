@@ -1,4 +1,5 @@
 #include "Protocol.h"
+#include "ExtraSensors.h"
 #include <Wire.h>
 #include <WiFi.h>
 #include <math.h>
@@ -242,6 +243,10 @@ void Protocol::handleGetState(JsonDocument &request) {
   if (!isnan(_stateManager->waterLevel()))
     metrics["waterLevel"] = serialized(String(_stateManager->waterLevel(), 1));
   else metrics["waterLevel"] = nullptr;
+  if (!isnan(ExtraSensors::lux())) metrics["lux"] = serialized(String(ExtraSensors::lux(), 0));
+  else metrics["lux"] = nullptr;
+  if (!isnan(ExtraSensors::busVolts())) metrics["busVolts"] = serialized(String(ExtraSensors::busVolts(), 2));
+  else metrics["busVolts"] = nullptr;
   response["wifiClientCount"] = WiFi.softAPgetStationNum();
   JsonArray relays = response["relays"].to<JsonArray>(); _relayManager->writeJson(relays);
   JsonArray rules = response["automationRules"].to<JsonArray>(); _automationEngine->writeRulesJson(rules);

@@ -874,6 +874,8 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
     SensorType.waterLevel => 'ระดับน้ำ',
     SensorType.battery => 'แบตเตอรี่',
     SensorType.solar => 'โซลาร์เซลล์',
+    SensorType.light => 'แสง',
+    SensorType.voltage => 'แรงดันไฟ',
   };
 
   IconData _sensorIcon(SensorType type) => switch (type) {
@@ -883,6 +885,8 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
     SensorType.waterLevel => AppIcons.waves,
     SensorType.battery => AppIcons.batteryCharging,
     SensorType.solar => AppIcons.sun,
+    SensorType.light => AppIcons.sun,
+    SensorType.voltage => AppIcons.zap,
   };
 
   String _metricForType(SensorType type) => switch (type) {
@@ -892,10 +896,17 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
     SensorType.waterLevel => 'water_level',
     SensorType.battery => 'battery',
     SensorType.solar => 'solar',
+    SensorType.light => 'light',
+    SensorType.voltage => 'voltage',
   };
 
   String _unitForType(SensorType type) =>
-      type == SensorType.temperature ? '°C' : '%';
+      switch (type) {
+        SensorType.temperature => '°C',
+        SensorType.light => 'lux',
+        SensorType.voltage => 'V',
+        _ => '%',
+      };
 
   String _situationForType(SensorType type) => switch (type) {
     SensorType.temperature => 'ให้อุปกรณ์ทำงานเมื่ออากาศร้อนเกินไป',
@@ -904,6 +915,8 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
     SensorType.waterLevel => 'ให้อุปกรณ์ทำงานเมื่อระดับน้ำต่ำเกินไป',
     SensorType.battery => 'ให้อุปกรณ์ทำงานเมื่อแบตเตอรี่ต่ำเกินไป',
     SensorType.solar => 'ให้อุปกรณ์ทำงานเมื่อพลังงานแสงอาทิตย์ต่ำเกินไป',
+    SensorType.light => 'ให้อุปกรณ์ทำงานเมื่อแสงน้อยเกินไป',
+    SensorType.voltage => 'ให้อุปกรณ์ทำงานเมื่อแรงดันไฟต่ำเกินไป',
   };
 
   Widget _buildBottomActions() {

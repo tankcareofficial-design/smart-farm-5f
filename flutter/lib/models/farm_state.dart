@@ -118,6 +118,30 @@ class FarmState {
               : SensorLiveState.stale,
           updatedAt: controller.lastUpdated,
         ),
+      if (controller.lux != null)
+        SensorReading(
+          id: 'lux',
+          type: SensorType.light,
+          name: 'Light',
+          unit: 'lux',
+          value: controller.lux,
+          state: controller.connected
+              ? SensorLiveState.live
+              : SensorLiveState.stale,
+          updatedAt: controller.lastUpdated,
+        ),
+      if (controller.busVolts != null)
+        SensorReading(
+          id: 'busVolts',
+          type: SensorType.voltage,
+          name: 'Voltage',
+          unit: 'V',
+          value: controller.busVolts,
+          state: controller.connected
+              ? SensorLiveState.live
+              : SensorLiveState.stale,
+          updatedAt: controller.lastUpdated,
+        ),
     ];
 
     final controllerEvents = controller.logEntries

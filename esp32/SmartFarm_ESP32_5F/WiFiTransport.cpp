@@ -246,6 +246,16 @@ void WiFiTransport::handleState() {
   } else {
     metrics["waterLevel"] = nullptr;
   }
+  if (!isnan(ExtraSensors::lux())) {
+    metrics["lux"] = serialized(String(ExtraSensors::lux(), 0));
+  } else {
+    metrics["lux"] = nullptr;
+  }
+  if (!isnan(ExtraSensors::busVolts())) {
+    metrics["busVolts"] = serialized(String(ExtraSensors::busVolts(), 2));
+  } else {
+    metrics["busVolts"] = nullptr;
+  }
 
   JsonArray accessories = response["accessories"].to<JsonArray>();
   writeAccessoryManifest(accessories);

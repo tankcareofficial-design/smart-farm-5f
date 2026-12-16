@@ -9,6 +9,8 @@ enum SensorType {
   waterLevel,
   battery,
   solar,
+  light,
+  voltage,
 }
 
 class SensorModel {
