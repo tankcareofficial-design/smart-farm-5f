@@ -2,6 +2,7 @@
 #include "Config.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include "Security.h"
 #include <NetworkClientSecure.h>
 #include <Preferences.h>
 
@@ -226,6 +227,7 @@ int runLoopback(bool post, const String &path, const String &body, String &out) 
   http.setTimeout(8000);
   http.setReuse(false);
   if (!http.begin(client, "127.0.0.1", 80, path)) return -1;
+  http.addHeader("X-SF-Key", Security::key());
   int code;
   if (post) {
     http.addHeader("Content-Type", "application/json");

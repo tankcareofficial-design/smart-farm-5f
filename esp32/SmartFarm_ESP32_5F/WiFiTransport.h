@@ -58,6 +58,9 @@ class WiFiTransport {
   void handleOtaCheck();
   void handleOtaInstall();
   void handleOtaFinish();
+  bool authorized();
+  bool guard();
+  void handlePair();
   void handleOtaUpload();
   void handleCloudStatus();
   void handleCloudConfig();

@@ -60,7 +60,7 @@ void main() {
     String? key;
     final svc = UpdateService(
       client: MockClient.streaming((req, body) async {
-        key = req.headers['X-OTA-Key'];
+        key = req.headers['X-SF-Key'];
         await body.drain<void>();
         return http.StreamedResponse(
           Stream.value(utf8.encode('{"ok":true}')),
@@ -69,14 +69,14 @@ void main() {
       }),
     );
     expect(
-      await svc.uploadFirmware(baseUrl: 'http://192.168.4.1', file: bad),
+      await svc.uploadFirmware(baseUrl: 'http://192.168.4.1', file: bad, key: 'k1'),
       isNotNull,
     );
     expect(
-      await svc.uploadFirmware(baseUrl: 'http://192.168.4.1/', file: good),
+      await svc.uploadFirmware(baseUrl: 'http://192.168.4.1/', file: good, key: 'k1'),
       isNull,
     );
-    expect(key, 'smartfarm-ota');
+    expect(key, 'k1');
   });
 
   testWidgets('update screen: check shows result', (t) async {
@@ -111,7 +111,7 @@ void otaTests() {
       final svc = UpdateService(
         client: MockClient((req) async {
           calls.add(
-            '${req.method} ${req.url.path} ${req.headers['X-OTA-Key'] ?? ''}',
+            '${req.method} ${req.url.path} ${req.headers['X-SF-Key'] ?? ''}',
           );
           if (req.url.path.endsWith('/status')) {
             return http.Response(
@@ -128,7 +128,7 @@ void otaTests() {
             );
           }
           if (req.url.path.endsWith('/install')) {
-            return req.headers['X-OTA-Key'] == 'smartfarm-ota'
+            return req.headers['X-SF-Key'] == 'k1'
                 ? http.Response('{"ok":true}', 202)
                 : http.Response('{"error":"unauthorized"}', 401);
           }
@@ -138,13 +138,13 @@ void otaTests() {
       final st = await svc.otaStatus('http://192.168.4.1/');
       expect(st?['updateAvailable'], isTrue);
       expect(await svc.otaStartCheck('http://192.168.4.1'), isNull);
-      expect(await svc.otaStartInstall('http://192.168.4.1'), isNull);
+      expect(await svc.otaStartInstall('http://192.168.4.1', key: 'k1'), isNull);
       expect(
         await svc.otaStartInstall('http://192.168.4.1', key: 'bad'),
         'unauthorized',
       );
       expect(
-        calls.any((c) => c.contains('/api/v3/ota/install smartfarm-ota')),
+        calls.any((c) => c.contains('/api/v3/ota/install k1')),
         isTrue,
       );
     },

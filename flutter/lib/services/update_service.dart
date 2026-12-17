@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'box_key_store.dart';
+
 /// ผลตรวจเวอร์ชันแอปจาก GitHub Releases
 class AppUpdateInfo {
   const AppUpdateInfo({
@@ -89,18 +91,20 @@ class UpdateService {
   Future<String?> uploadFirmware({
     required String baseUrl,
     required File file,
-    String key = 'smartfarm-ota',
+    String? key,
     void Function(double)? onProgress,
   }) async {
     final base = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
+    final boxKey = key ?? await _resolveKey(base);
+    if (boxKey == null) return 'ต้องจับคู่กับกล่องก่อน: กดปุ่ม BOOT บนกล่องหนึ่งครั้ง แล้วลองใหม่ภายใน 2 นาที';
     final length = await file.length();
     if (length < 100 * 1024) return 'ไฟล์เล็กผิดปกติ ไม่ใช่เฟิร์มแวร์';
     final head = await file.openRead(0, 1).first;
     if (head.first != 0xE9) return 'ไฟล์นี้ไม่ใช่ไฟล์อัปเดตของกล่องควบคุม';
     final req = http.MultipartRequest('POST', Uri.parse('$base/api/v3/ota'))
-      ..headers['X-OTA-Key'] = key
+      ..headers['X-SF-Key'] = boxKey
       ..files.add(
         http.MultipartFile(
           'firmware',
@@ -149,11 +153,36 @@ class UpdateService {
   Future<String?> otaStartCheck(String baseUrl) =>
       _post('${_b(baseUrl)}/api/v3/ota/check', const {});
 
-  /// สั่งกล่องดาวน์โหลดและติดตั้งเอง (ต้องมีรหัส OTA)
-  Future<String?> otaStartInstall(
-    String baseUrl, {
-    String key = 'smartfarm-ota',
-  }) => _post('${_b(baseUrl)}/api/v3/ota/install', {'X-OTA-Key': key});
+  /// หารหัสประจำกล่อง: ใช้ที่จำไว้ ถ้าไม่มีให้จับคู่ (ผู้ใช้ต้องกดปุ่ม BOOT บนกล่อง) คืน null ถ้าจับคู่ไม่ได้
+  Future<String?> _resolveKey(String base) async {
+    try {
+      final d = await _client
+          .get(Uri.parse('$base/api/device'))
+          .timeout(const Duration(seconds: 5));
+      final id =
+          (jsonDecode(utf8.decode(d.bodyBytes)) as Map)['deviceId']?.toString();
+      if (id == null || id.isEmpty) return null;
+      final saved = await BoxKeyStore.read(id);
+      if (saved != null) return saved;
+      final p = await _client
+          .post(Uri.parse('$base/api/v3/pair'))
+          .timeout(const Duration(seconds: 5));
+      if (p.statusCode != 200) return null;
+      final k = (jsonDecode(utf8.decode(p.bodyBytes)) as Map)['key']?.toString();
+      if (k == null || k.isEmpty) return null;
+      await BoxKeyStore.write(id, k);
+      return k;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// สั่งกล่องดาวน์โหลดและติดตั้งเอง (ต้องจับคู่กับกล่องแล้ว)
+  Future<String?> otaStartInstall(String baseUrl, {String? key}) async {
+    final boxKey = key ?? await _resolveKey(_b(baseUrl));
+    if (boxKey == null) return 'pair_required';
+    return _post('${_b(baseUrl)}/api/v3/ota/install', {'X-SF-Key': boxKey});
+  }
 
   Future<String?> _post(String url, Map<String, String> headers) async {
     try {

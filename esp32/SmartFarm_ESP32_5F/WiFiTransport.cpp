@@ -2,6 +2,8 @@
 #include "DataLogger.h"
 #include "MistController.h"
 #include "ExtraSensors.h"
+#include "Security.h"
+#include "SecurityLogic.h"
 #include "BrainController.h"
 #include "RelayEventLog.h"
 #include "WeatherService.h"
@@ -47,8 +49,8 @@ void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
   delay(250);
 
   configureRoutes();
-  static const char *kHeaders[] = {"X-OTA-Key"};
-  _server.collectHeaders(kHeaders, 1);
+  static const char *kHeaders[] = {"X-OTA-Key", "X-SF-Key"};
+  _server.collectHeaders(kHeaders, 2);
   _server.begin();
   restoreStationConnection();
 
@@ -60,6 +62,33 @@ void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
   Serial.printf("AP IP: %s\n", WiFi.softAPIP().toString().c_str());
   Serial.printf("Station: %s\n", WiFi.status() == WL_CONNECTED ? "CONNECTED" : "OFFLINE");
   Serial.println("=========================================");
+}
+
+bool WiFiTransport::authorized() {
+  // ท่อ Firestore เรียกกล่องผ่านลูปแบ็ก (ผ่านการยืนยันตัวตนของ Firebase มาแล้ว)
+  if (_server.client().remoteIP() == IPAddress(127, 0, 0, 1)) return true;
+  String sent = _server.header("X-SF-Key");
+  if (sent.isEmpty()) sent = _server.header("X-OTA-Key");
+  const String &k = Security::key();
+  return seclogic::constTimeEquals(sent.c_str(), sent.length(), k.c_str(), k.length());
+}
+
+bool WiFiTransport::guard() {
+  if (authorized()) return true;
+  sendError(401, "unauthorized", "Not paired. Press the BOOT button once on the box, then try again.");
+  return false;
+}
+
+void WiFiTransport::handlePair() {
+  if (!authorized() && !Security::pairWindowOpen()) {
+    sendError(403, "pair_required", "Press the BOOT button once on the box, then try again within 2 minutes.");
+    return;
+  }
+  JsonDocument response;
+  response["ok"] = true;
+  response["deviceId"] = _deviceId;
+  response["key"] = Security::key();
+  sendJson(200, response);
 }
 
 void WiFiTransport::configureRoutes() {
@@ -77,44 +106,45 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/state", HTTP_GET, [this]() { handleState(); });
   _server.on("/api/relays", HTTP_GET, [this]() { handleRelays(); });
   _server.on("/api/wifi/scan", HTTP_GET, [this]() { handleWifiScan(); });
-  _server.on("/api/wifi/connect", HTTP_POST, [this]() { handleWifiConnect(); });
-  _server.on("/api/relay", HTTP_POST, [this]() { handleSetRelay(); });
+  _server.on("/api/wifi/connect", HTTP_POST, [this]() { if (!guard()) return; handleWifiConnect(); });
+  _server.on("/api/relay", HTTP_POST, [this]() { if (!guard()) return; handleSetRelay(); });
   _server.on("/api/emergency-stop", HTTP_POST,
              [this]() { handleEmergencyStop(); });
   _server.on("/api/emergency-release", HTTP_POST,
-             [this]() { handleEmergencyRelease(); });
+             [this]() { if (!guard()) return; handleEmergencyRelease(); });
+  _server.on("/api/v3/pair", HTTP_POST, [this]() { handlePair(); });
   _server.on("/api/v2/clock", HTTP_GET, [this]() { handleClock(); });
-  _server.on("/api/v2/clock/sync", HTTP_POST, [this]() { handleClockSync(); });
+  _server.on("/api/v2/clock/sync", HTTP_POST, [this]() { if (!guard()) return; handleClockSync(); });
   _server.on("/api/v3/clock", HTTP_GET, [this]() { handleClock(); });
-  _server.on("/api/v3/clock/sync", HTTP_POST, [this]() { handleClockSync(); });
+  _server.on("/api/v3/clock/sync", HTTP_POST, [this]() { if (!guard()) return; handleClockSync(); });
   _server.on("/api/v2/automations", HTTP_GET, [this]() { handleAutomations(); });
-  _server.on("/api/v2/automations", HTTP_POST, [this]() { handleAutomationSave(); });
-  _server.on("/api/v2/automations/delete", HTTP_POST, [this]() { handleAutomationDelete(); });
-  _server.on("/api/v2/automations/test", HTTP_POST, [this]() { handleAutomationTest(); });
+  _server.on("/api/v2/automations", HTTP_POST, [this]() { if (!guard()) return; handleAutomationSave(); });
+  _server.on("/api/v2/automations/delete", HTTP_POST, [this]() { if (!guard()) return; handleAutomationDelete(); });
+  _server.on("/api/v2/automations/test", HTTP_POST, [this]() { if (!guard()) return; handleAutomationTest(); });
   _server.on("/api/v3/snapshot", HTTP_GET, [this]() { handleSnapshot(); });
-  _server.on("/api/v3/devices/config", HTTP_POST, [this]() { handleAutomationSave(); });
-  _server.on("/api/v3/devices/request", HTTP_POST, [this]() { handleDeviceRequest(); });
-  _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { handleDeviceEvaluate(); });
-  _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { handleDeviceDelete(); });
+  _server.on("/api/v3/devices/config", HTTP_POST, [this]() { if (!guard()) return; handleAutomationSave(); });
+  _server.on("/api/v3/devices/request", HTTP_POST, [this]() { if (!guard()) return; handleDeviceRequest(); });
+  _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { if (!guard()) return; handleDeviceEvaluate(); });
+  _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { if (!guard()) return; handleDeviceDelete(); });
   _server.on("/api/v3/runtime", HTTP_GET, [this]() { handleRuntime(); });
   _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
   _server.on("/api/v3/log/chunk", HTTP_GET, [this]() { handleLogChunk(); });
-  _server.on("/api/v3/log/clear", HTTP_POST, [this]() { handleLogClear(); });
+  _server.on("/api/v3/log/clear", HTTP_POST, [this]() { if (!guard()) return; handleLogClear(); });
   _server.on("/api/v3/ai", HTTP_GET, [this]() { handleAi(0); });
-  _server.on("/api/v3/ai/plot", HTTP_POST, [this]() { handleAi(1); });
+  _server.on("/api/v3/ai/plot", HTTP_POST, [this]() { if (!guard()) return; handleAi(1); });
   _server.on("/api/v3/events", HTTP_GET, [this]() { handleAi(2); });
-  _server.on("/api/v3/channels", HTTP_POST, [this]() { handleAi(3); });
-  _server.on("/api/v3/weather", HTTP_POST, [this]() { handleAi(4); });
+  _server.on("/api/v3/channels", HTTP_POST, [this]() { if (!guard()) return; handleAi(3); });
+  _server.on("/api/v3/weather", HTTP_POST, [this]() { if (!guard()) return; handleAi(4); });
   _server.on("/api/v3/sensors", HTTP_GET, [this]() { handleSensors(false); });
-  _server.on("/api/v3/sensors/cal", HTTP_POST, [this]() { handleSensors(true); });
+  _server.on("/api/v3/sensors/cal", HTTP_POST, [this]() { if (!guard()) return; handleSensors(true); });
   _server.on("/api/v3/mist", HTTP_GET, [this]() { handleMist(false); });
-  _server.on("/api/v3/mist", HTTP_POST, [this]() { handleMist(true); });
+  _server.on("/api/v3/mist", HTTP_POST, [this]() { if (!guard()) return; handleMist(true); });
   _server.on("/api/v3/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
   _server.on("/api/v3/ota/check", HTTP_POST, [this]() { handleOtaCheck(); });
-  _server.on("/api/v3/ota/install", HTTP_POST, [this]() { handleOtaInstall(); });
+  _server.on("/api/v3/ota/install", HTTP_POST, [this]() { if (!guard()) return; handleOtaInstall(); });
   _server.on("/api/v3/cloud/status", HTTP_GET, [this]() { handleCloudStatus(); });
-  _server.on("/api/v3/cloud/config", HTTP_POST, [this]() { handleCloudConfig(); });
-  _server.on("/api/v3/cloud/clear", HTTP_POST, [this]() { handleCloudClear(); });
+  _server.on("/api/v3/cloud/config", HTTP_POST, [this]() { if (!guard()) return; handleCloudConfig(); });
+  _server.on("/api/v3/cloud/clear", HTTP_POST, [this]() { if (!guard()) return; handleCloudClear(); });
   _server.on("/api/v3/ota", HTTP_POST, [this]() { handleOtaFinish(); },
              [this]() { handleOtaUpload(); });
 
@@ -858,7 +888,7 @@ void WiFiTransport::handleOtaUpload() {
   if (upload.status == UPLOAD_FILE_START) {
     _otaFailed = false;
     _otaError = "";
-    _otaAuthorized = _server.header("X-OTA-Key") == String(OTA_KEY);
+    _otaAuthorized = authorized();
     if (!_otaAuthorized) {
       _otaFailed = true;
       _otaError = "unauthorized";
@@ -923,10 +953,6 @@ void WiFiTransport::handleOtaCheck() {
 }
 
 void WiFiTransport::handleOtaInstall() {
-  if (_server.header("X-OTA-Key") != String(OTA_KEY)) {
-    sendError(401, "unauthorized", "Invalid OTA key.");
-    return;
-  }
   if (!OtaOnline::startInstall()) {
     sendError(409, "ota_busy", "OTA is already running.");
     return;
@@ -946,11 +972,6 @@ void WiFiTransport::handleCloudStatus() {
 }
 
 void WiFiTransport::handleCloudConfig() {
-  // ใช้รหัสเดียวกับ OTA: กันเครื่องอื่นใน LAN เปลี่ยนบัญชีคลาวด์ของกล่อง
-  if (_server.header("X-OTA-Key") != String(OTA_KEY)) {
-    sendError(401, "unauthorized", "Invalid key.");
-    return;
-  }
   JsonDocument request;
   if (deserializeJson(request, _server.arg("plain"))) {
     sendError(400, "invalid_json", "Invalid JSON.");
@@ -971,10 +992,6 @@ void WiFiTransport::handleCloudConfig() {
 }
 
 void WiFiTransport::handleCloudClear() {
-  if (_server.header("X-OTA-Key") != String(OTA_KEY)) {
-    sendError(401, "unauthorized", "Invalid key.");
-    return;
-  }
   CloudReporter::clear();
   JsonDocument response;
   response["ok"] = true;

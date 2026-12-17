@@ -125,6 +125,12 @@ class _UpdateScreenState extends State<UpdateScreen> {
 
   String _fwError(String code) {
     switch (code) {
+      case 'pair_required':
+      case 'unauthorized':
+        return _t(
+          'ต้องจับคู่กับกล่องก่อน: กดปุ่ม BOOT บนกล่องหนึ่งครั้ง แล้วลองใหม่ภายใน 2 นาที',
+          'Pair with the controller first: press its BOOT button once, then retry within 2 minutes.',
+        );
       case 'no_internet_wifi':
         return _t(
           'กล่องยังไม่ได้ต่อ Wi-Fi ที่มีอินเทอร์เน็ต (ตั้งค่า Wi-Fi ของกล่องก่อน)',

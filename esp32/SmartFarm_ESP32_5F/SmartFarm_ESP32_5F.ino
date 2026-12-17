@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <Preferences.h>
 #include "ProvisioningResetManager.h"
+#include "Security.h"
 #include <ArduinoJson.h>
 #include "Config.h"
 #include "Protocol.h"
@@ -96,6 +97,7 @@ static void runCloudCommand() {
 void setup() {
   Serial.begin(SERIAL_BAUD);
   provisioningResetManager.begin();
+  Security::begin();
   delay(1200);
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_FREQUENCY);
   preferences.begin("smart-farm", false);

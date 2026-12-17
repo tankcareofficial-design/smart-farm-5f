@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/wifi_network.dart';
+import 'box_key_store.dart';
 
 class Esp32HttpException implements Exception {
   const Esp32HttpException(
@@ -41,6 +42,12 @@ class Esp32HttpService {
   final Duration timeout;
 
   String _baseUrl;
+  String? _deviceId;
+  String? _boxKey;
+
+  /// รหัสประจำกล่องที่ใช้อยู่ (null = ยังไม่ได้จับคู่) ให้บริการอื่น เช่น อัปเดตเฟิร์มแวร์ ใช้ร่วมกัน
+  String? get boxKey => _boxKey;
+  String? get deviceId => _deviceId;
 
   String get baseUrl => _baseUrl;
 
@@ -50,7 +57,32 @@ class Esp32HttpService {
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
-  Future<Map<String, dynamic>> getDevice() => _getJsonWithRetry('/api/device');
+  Future<Map<String, dynamic>> getDevice() async {
+    final data = await _getJsonWithRetry('/api/device');
+    final id = data['deviceId']?.toString();
+    if (id != null && id.isNotEmpty && id != _deviceId) {
+      _deviceId = id;
+      _boxKey = await BoxKeyStore.read(id);
+    }
+    return data;
+  }
+
+  /// จับคู่กับกล่อง: ผู้ใช้ต้องกดปุ่ม BOOT บนกล่องหนึ่งครั้งก่อน (หน้าต่าง 2 นาที)
+  Future<String> pair() async {
+    final response = await _rawPost('/api/v3/pair', const <String, dynamic>{});
+    final data = _decodeResponse(response, '/api/v3/pair');
+    final key = data['key']?.toString() ?? '';
+    final id = data['deviceId']?.toString() ?? _deviceId ?? '';
+    if (key.isEmpty) {
+      throw const Esp32HttpException('กล่องไม่ส่งรหัสจับคู่กลับมา');
+    }
+    _boxKey = key;
+    if (id.isNotEmpty) {
+      _deviceId = id;
+      await BoxKeyStore.write(id, key);
+    }
+    return key;
+  }
 
   Future<Map<String, dynamic>> getState() {
     return _getJson('/api/state');
@@ -215,13 +247,12 @@ class Esp32HttpService {
   }
 
 
-  /// ส่งบัญชีคลาวด์ให้กล่อง (ใช้รหัสเดียวกับ OTA)
+  /// ส่งบัญชีคลาวด์ให้กล่อง (ต้องจับคู่กับกล่องแล้ว)
   Future<Map<String, dynamic>> configureCloud({
     required String apiKey,
     required String projectId,
     required String email,
     required String password,
-    String key = 'smartfarm-ota',
   }) => _postJson(
     '/api/v3/cloud/config',
     <String, dynamic>{
@@ -230,7 +261,6 @@ class Esp32HttpService {
       'email': email,
       'password': password,
     },
-    headers: <String, String>{'X-OTA-Key': key},
   );
 
   Future<Map<String, dynamic>> getCloudStatus() =>
@@ -274,7 +304,7 @@ class Esp32HttpService {
     }
   }
 
-  Future<Map<String, dynamic>> _postJson(
+  Future<http.Response> _rawPost(
     String path,
     Map<String, dynamic> body, {
     Map<String, String> headers = const <String, String>{},
@@ -286,12 +316,14 @@ class Esp32HttpService {
         if (safeBody.containsKey('apiKey')) safeBody['apiKey'] = '***';
         debugPrint('[ESP32 HTTP] POST $path ${jsonEncode(safeBody)}');
       }
+      final key = _boxKey;
       final response = await _client
           .post(
             _uri(path),
             headers: <String, String>{
               'Accept': 'application/json',
               'Content-Type': 'application/json',
+              if (key != null) 'X-SF-Key': key,
               ...headers,
             },
             body: jsonEncode(body),
@@ -303,12 +335,38 @@ class Esp32HttpService {
           '[ESP32 HTTP] ${response.statusCode} $path ${utf8.decode(response.bodyBytes)}',
         );
       }
-      return _decodeResponse(response, path);
-    } on Esp32HttpException {
-      rethrow;
+      return response;
     } catch (error) {
       throw Esp32HttpException('ส่งคำสั่งไปกล่องควบคุมไม่สำเร็จ: $error');
     }
+  }
+
+  Future<Map<String, dynamic>> _postJson(
+    String path,
+    Map<String, dynamic> body, {
+    Map<String, String> headers = const <String, String>{},
+  }) async {
+    var response = await _rawPost(path, body, headers: headers);
+    if (response.statusCode == 401) {
+      // ยังไม่ได้จับคู่ หรือรหัสเก่าใช้ไม่ได้ (เช่น รีเซ็ตกล่อง) ลองจับคู่แล้วส่งซ้ำหนึ่งครั้ง
+      final stale = _deviceId;
+      if (stale != null) await BoxKeyStore.clear(stale);
+      _boxKey = null;
+      try {
+        await pair();
+      } on Esp32HttpException catch (error) {
+        if (error.errorCode == 'pair_required') {
+          throw const Esp32HttpException(
+            'ต้องจับคู่กับกล่องก่อน: กดปุ่ม BOOT บนกล่องหนึ่งครั้ง แล้วลองใหม่ภายใน 2 นาที',
+            statusCode: 403,
+            errorCode: 'pair_required',
+          );
+        }
+        rethrow;
+      }
+      response = await _rawPost(path, body, headers: headers);
+    }
+    return _decodeResponse(response, path);
   }
 
   Map<String, dynamic> _decodeResponse(http.Response response, String path) {

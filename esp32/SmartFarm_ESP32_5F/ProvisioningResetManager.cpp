@@ -1,5 +1,7 @@
 #include "ProvisioningResetManager.h"
 #include "Config.h"
+#include "Security.h"
+#include "SecurityLogic.h"
 #include <Preferences.h>
 #include <WiFi.h>
 #include <nvs_flash.h>
@@ -41,6 +43,9 @@ void ProvisioningResetManager::update() {
       Serial.println("[Provisioning] BOOT held 5s: Wi-Fi credentials cleared.");
       delay(100);
       ESP.restart();
+    }
+    if (!_handled && seclogic::isPairingPress(held, WIFI_RESET_HOLD_MS)) {
+      Security::openPairWindow();
     }
     _pressed = false;
   }
