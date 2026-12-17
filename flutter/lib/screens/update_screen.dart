@@ -140,8 +140,6 @@ class _UpdateScreenState extends State<UpdateScreen> {
         return _t('เป็นเฟิร์มแวร์รุ่นล่าสุดแล้ว', 'Firmware is up to date');
       case 'ota_busy':
         return _t('กล่องกำลังทำงานอัปเดตอยู่', 'An update is already running');
-      case 'unauthorized':
-        return _t('รหัสสำหรับอัปเดตไม่ถูกต้อง', 'Invalid OTA key');
       case 'sha256_mismatch':
         return _t(
           'ไฟล์เฟิร์มแวร์ไม่ตรงค่าตรวจสอบ ยกเลิกแล้ว (เฟิร์มแวร์เดิมยังอยู่)',

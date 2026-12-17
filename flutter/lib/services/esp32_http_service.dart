@@ -323,7 +323,7 @@ class Esp32HttpService {
             headers: <String, String>{
               'Accept': 'application/json',
               'Content-Type': 'application/json',
-              if (key != null) 'X-SF-Key': key,
+              'X-SF-Key': ?key,
               ...headers,
             },
             body: jsonEncode(body),
