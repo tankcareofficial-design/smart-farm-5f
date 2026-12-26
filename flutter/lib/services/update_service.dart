@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'box_key_store.dart';
 
-/// ผลตรวจเวอร์ชันแอปจาก GitHub Releases
+/// ผลตรวจเวอร์ชันแอปจาก Firebase Hosting (updates/app.json)
 class AppUpdateInfo {
   const AppUpdateInfo({
     required this.latestVersion,
@@ -25,17 +25,10 @@ class AppUpdateInfo {
 class UpdateService {
   UpdateService({http.Client? client}) : _client = client ?? http.Client();
 
-  static const String releasesApi =
-      'https://api.github.com/repos/tankcareofficial-design/smart-farm-5f/releases/latest';
+  /// ไฟล์บอกรุ่นล่าสุด สร้างโดย CI ตอนออกรุ่น (docs/UPDATE_HOSTING_TH.md)
+  static const String appManifest = 'https://ok-42fab.web.app/updates/app.json';
 
   final http.Client _client;
-
-  /// tag รูปแบบ `v0.8.14+137` (version+build) เทียบกับเวอร์ชันที่ติดตั้ง
-  static ({String version, int build})? parseTag(String tag) {
-    final m = RegExp(r'^v?(\d+(?:\.\d+)*)(?:\+(\d+))?$').firstMatch(tag.trim());
-    if (m == null) return null;
-    return (version: m.group(1)!, build: int.tryParse(m.group(2) ?? '') ?? 0);
-  }
 
   static int compareVersion(String a, String b) {
     final x = a.split('.').map((e) => int.tryParse(e) ?? 0).toList();
@@ -48,38 +41,31 @@ class UpdateService {
     return 0;
   }
 
-  /// null = ตรวจไม่ได้ (ไม่มีเน็ต/repo เป็น private/ยังไม่มี release)
+  /// null = ตรวจไม่ได้ (ไม่มีเน็ต หรือยังไม่เคยเผยแพร่รุ่นใด)
   Future<AppUpdateInfo?> checkApp({
     required String currentVersion,
     required int currentBuild,
   }) async {
     try {
       final r = await _client
-          .get(
-            Uri.parse(releasesApi),
-            headers: {'Accept': 'application/vnd.github+json'},
-          )
+          .get(Uri.parse('$appManifest?t=${DateTime.now().millisecondsSinceEpoch ~/ 60000}'))
           .timeout(const Duration(seconds: 10));
       if (r.statusCode != 200) return null;
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-      final tag = parseTag(j['tag_name'] as String? ?? '');
-      if (tag == null) return null;
-      String? apk;
-      for (final a in (j['assets'] as List? ?? const [])) {
-        final name = (a['name'] as String? ?? '').toLowerCase();
-        if (name.endsWith('.apk')) {
-          apk = a['browser_download_url'] as String?;
-          break;
-        }
-      }
-      final c = compareVersion(tag.version, currentVersion);
-      final newer = c > 0 || (c == 0 && tag.build > currentBuild);
+      final version = '${j['version'] ?? ''}';
+      if (!RegExp(r'^\d+(\.\d+)*$').hasMatch(version)) return null;
+      final build = (j['build'] as num?)?.toInt() ?? 0;
+      final raw = '${j['url'] ?? ''}';
+      final url = raw.startsWith('https://') ? raw : null;
+      // เลข build เพิ่มทุกครั้งที่ออกรุ่น เป็นตัวเดียวกับที่ Android ใช้ตัดสินว่าติดตั้งทับได้
+      final c = compareVersion(version, currentVersion);
+      final newer = build > 0 && currentBuild > 0 ? build > currentBuild : c > 0;
       return AppUpdateInfo(
-        latestVersion: tag.version,
-        latestBuild: tag.build,
-        hasUpdate: newer && apk != null,
-        apkUrl: apk,
-        notes: (j['body'] as String? ?? '').trim(),
+        latestVersion: version,
+        latestBuild: build,
+        hasUpdate: newer && url != null,
+        apkUrl: url,
+        notes: '${j['notes'] ?? ''}'.trim(),
       );
     } catch (_) {
       return null;
@@ -149,7 +135,7 @@ class UpdateService {
     }
   }
 
-  /// สั่งกล่องตรวจ manifest บน GitHub Release คืน null เมื่อรับคำสั่งแล้ว
+  /// สั่งกล่องตรวจรุ่นล่าสุดบน Firebase Hosting คืน null เมื่อรับคำสั่งแล้ว
   Future<String?> otaStartCheck(String baseUrl) =>
       _post('${_b(baseUrl)}/api/v3/ota/check', const {});
 

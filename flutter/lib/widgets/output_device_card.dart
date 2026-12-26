@@ -1,6 +1,7 @@
 import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
+import '../home/device_reason.dart';
 import '../core/localization/app_localizations.dart';
 import '../models/output_device.dart';
 
@@ -204,8 +205,8 @@ class OutputDeviceCard extends StatelessWidget {
     }
     if (device.waitingReason.isNotEmpty) {
       return context.l10n.text(
-        'รับคำขอแล้ว • ${device.waitingReason}',
-        'Request accepted • ${device.waitingReason}',
+        deviceReasonText(device.waitingReason, thai: true),
+        deviceReasonText(device.waitingReason, thai: false),
       );
     }
     if (device.condition.enabled) {

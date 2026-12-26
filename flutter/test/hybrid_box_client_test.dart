@@ -151,4 +151,25 @@ void main() {
     );
     expect(c.route.value, BoxRoute.none);
   });
+
+  test('unpaired phone at home: commands go through the account instead', () async {
+    final cloud = _Cloud();
+    final c = HybridBoxClient(
+      localBases: ['192.168.1.50'],
+      expectedDeviceId: _id,
+      cloud: cloud,
+      localClient: MockClient((r) async => r.url.path == '/api/device'
+          ? http.Response('{"deviceId":"$_id"}', 200)
+          : r.method == 'POST'
+              ? http.Response('{"error":"unauthorized"}', 401)
+              : http.Response('{"via":"local"}', 200)),
+    );
+    final relay = await c.post(Uri.parse('http://box/api/relay'), body: '{}');
+    expect(jsonDecode(relay.body)['via'], 'cloud');
+    // การส่งไฟล์เฟิร์มแวร์และตั้ง Wi-Fi ต้องจับคู่ในบ้านเท่านั้น
+    expect((await c.post(Uri.parse('http://box/api/v3/ota'))).statusCode, 401);
+    expect((await c.post(Uri.parse('http://box/api/wifi/connect'))).statusCode, 401);
+    expect(cloud.calls, ['POST /api/relay']);
+    c.close();
+  });
 }

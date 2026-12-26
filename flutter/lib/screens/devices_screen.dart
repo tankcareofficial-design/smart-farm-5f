@@ -301,9 +301,9 @@ class _Esp32ClockState extends State<_Esp32Clock> {
         : connected && !clockValid
         ? context.l10n.text(
             widget.store.controllerClockSource == 'none'
-                ? 'ไม่พบ DS3231 กรุณาตรวจ SDA/SCL และไฟเลี้ยง'
-                : 'DS3231 ยังไม่พร้อม กดซิงก์เวลาจากโทรศัพท์',
-            'DS3231 has not supplied date and time',
+                ? 'กล่องยังไม่มีเวลา ให้กล่องต่ออินเทอร์เน็ต หรือตรวจโมดูลนาฬิกา'
+                : 'นาฬิกาของกล่องยังไม่พร้อม กดตั้งเวลาจากโทรศัพท์',
+            'The box has no date and time yet',
           )
         : context.l10n.text(
             'รอการเชื่อมต่อคอนโทรลเลอร์',
@@ -331,8 +331,8 @@ class _Esp32ClockState extends State<_Esp32Clock> {
                   : clockValid
                   ? context.l10n.text('เวลาจากกล่องควบคุม', 'Controller time')
                   : context.l10n.text(
-                      'เวลา DS3231 ยังไม่ยืนยัน',
-                      'DS3231 time is unverified',
+                      'เวลาของกล่องยังไม่ยืนยัน',
+                      'Box time is unverified',
                     ),
               style: TextStyle(
                 fontSize: 8,

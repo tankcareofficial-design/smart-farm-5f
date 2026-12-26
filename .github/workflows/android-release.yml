@@ -153,12 +153,11 @@ jobs:
         run: |
           BUILD=$(grep -oP 'FW_BUILD = \K[0-9]+' esp32/SmartFarm_ESP32_5F/Config.h)
           VER=$(grep -oP 'FW_VERSION\[\] = "\K[^"]+' esp32/SmartFarm_ESP32_5F/Config.h)
-          TAG="${GITHUB_REF_NAME}"
           BIN="smartfarm-fw-${BUILD}.bin"
           cp out/SmartFarm_ESP32_5F.ino.bin "$BIN"
           SIZE=$(stat -c%s "$BIN")
           SHA=$(sha256sum "$BIN" | cut -d' ' -f1)
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${BIN}"
+          URL="https://ok-42fab.web.app/updates/${BIN}"
           printf '{"version":"%s","build":%s,"size":%s,"sha256":"%s","url":"%s"}\n' \
             "$VER" "$BUILD" "$SIZE" "$SHA" "$URL" > firmware.json
           cat firmware.json
@@ -177,3 +176,66 @@ jobs:
           files: |
             ${{ env.BIN }}
             firmware.json
+
+  # เผยแพร่ให้แอปและกล่องอัปเดตเอง: ทำเฉพาะตอนติด tag v* และตั้ง secret ไว้แล้ว
+  hosting:
+    name: Publish updates (Firebase Hosting)
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [build, firmware]
+    env:
+      SA_B64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_B64 }}
+      # 'true' เมื่อโปรเจกต์ Firebase เป็นแผน Blaze (แผนฟรีห้ามวางไฟล์ .apk)
+      HOSTING_APK: ${{ vars.HOSTING_APK }}
+      # ลิงก์ APK สาธารณะที่อื่น (ใช้เมื่อ HOSTING_APK ไม่ใช่ true)
+      APK_URL: ${{ vars.APK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check deploy key
+        run: |
+          if [ -z "$SA_B64" ]; then
+            echo "::warning::No FIREBASE_SERVICE_ACCOUNT_B64 secret - updates were not published"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/download-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          path: dl
+      - name: Assemble site
+        if: env.SKIP != '1'
+        run: |
+          U=hosting/public/updates
+          cp dl/*/smartfarm-fw-*.bin dl/*/firmware.json "$U/"
+          APK=$(ls dl/*/smartfarm-*.apk | head -1)
+          V=$(grep '^version:' flutter/pubspec.yaml | awk '{print $2}')
+          URL="$APK_URL"
+          if [ "$HOSTING_APK" = "true" ]; then
+            cp "$APK" "$U/"
+            URL="https://ok-42fab.web.app/updates/$(basename "$APK" | sed 's/+/%2B/')"
+          fi
+          NOTES=$(cat docs/RELEASE_NOTES_APP_TH.txt 2>/dev/null || true)
+          VER="${V%+*}" BUILD="${V#*+}" URL="$URL" NOTES="$NOTES" APK="$APK" python3 - <<'PY' > "$U/app.json"
+          import hashlib, json, os
+          e = os.environ
+          b = open(e['APK'], 'rb').read()
+          print(json.dumps({'version': e['VER'], 'build': int(e['BUILD']), 'url': e['URL'],
+                            'size': len(b), 'sha256': hashlib.sha256(b).hexdigest(),
+                            'notes': e['NOTES'].strip()}, ensure_ascii=False))
+          PY
+          cat "$U/app.json" "$U/firmware.json"; ls -la "$U"
+      - name: Deploy
+        if: env.SKIP != '1'
+        working-directory: hosting
+        run: |
+          echo "$SA_B64" | base64 -d > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@14 deploy --only hosting --project ok-42fab --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Verify
+        if: env.SKIP != '1'
+        run: |
+          curl -fsS "https://ok-42fab.web.app/updates/firmware.json?t=$(date +%s)" | tee fw.json
+          BIN=$(python3 -c "import json;print(json.load(open('fw.json'))['url'])")
+          WANT=$(python3 -c "import json;print(json.load(open('fw.json'))['sha256'])")
+          test "$(curl -fsSL "$BIN" | sha256sum | cut -d' ' -f1)" = "$WANT"

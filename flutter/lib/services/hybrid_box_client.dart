@@ -142,6 +142,13 @@ class HybridBoxClient extends http.BaseClient {
         s.contains('Connection failed');
   }
 
+  /// งานเหล่านี้กล่องไม่รับผ่านอินเทอร์เน็ต ต้องจับคู่ในบ้านเท่านั้น
+  static bool _cloudAllowed(String path) =>
+      path != '/api/v3/ota' &&
+      !path.startsWith('/api/v3/cloud') &&
+      !path.startsWith('/api/v3/pair') &&
+      !path.startsWith('/api/wifi');
+
   http.BaseRequest _copy(http.BaseRequest src, String base, Uint8List body) {
     final q = src.url.hasQuery ? '?${src.url.query}' : '';
     final r = http.Request(src.method, Uri.parse('$base${src.url.path}$q'))
@@ -167,6 +174,11 @@ class HybridBoxClient extends http.BaseClient {
               .timeout(localTimeout);
           // อ่านทั้งก้อนภายในเวลา เพื่อไม่ค้างกลางทาง
           final bytes = await res.stream.toBytes().timeout(localTimeout);
+          // มือถือเครื่องนี้ยังไม่ได้จับคู่กับกล่องใน Wi-Fi บ้าน (401 = กล่องไม่ได้ทำคำสั่ง)
+          // แต่เข้าสู่ระบบเป็นเจ้าของแล้ว: ส่งผ่านบัญชีแทน ผู้ใช้ไม่ต้องไปกดปุ่มที่กล่อง
+          if (res.statusCode == 401 && !isGet && cloud != null && _cloudAllowed(request.url.path)) {
+            return cloud!.send(_copy(request, 'http://box.cloud', body));
+          }
           _activeLocal = base;
           _setRoute(BoxRoute.local);
           return http.StreamedResponse(

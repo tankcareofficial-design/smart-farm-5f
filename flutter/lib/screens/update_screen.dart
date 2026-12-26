@@ -7,6 +7,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/localization/app_localizations.dart';
+import '../core/ui/farm_kit.dart';
+import '../home/device_reason.dart';
+import '../services/esp32_http_service.dart';
 import '../services/update_service.dart';
 
 /// อัปเดตแอป (ติดตั้งทับ) และอัปเดตเฟิร์มแวร์ ESP32 ผ่าน OTA
@@ -15,10 +18,14 @@ class UpdateScreen extends StatefulWidget {
     super.key,
     required this.controllerBaseUrl,
     this.service,
+    this.box,
   });
 
   final String controllerBaseUrl;
   final UpdateService? service;
+
+  /// ช่องทางเดียวกับทั้งแอป (ในบ้านหรือผ่านอินเทอร์เน็ต) null = ต่อตรงที่ [controllerBaseUrl]
+  final Esp32HttpService? box;
 
   @override
   State<UpdateScreen> createState() => _UpdateScreenState();
@@ -38,6 +45,34 @@ class _UpdateScreenState extends State<UpdateScreen> {
   bool _fwBusy = false;
 
   String _t(String th, String en) => context.l10n.text(th, en);
+
+  Future<Map<String, dynamic>?> _otaStatus() async {
+    final box = widget.box;
+    if (box == null) return _svc.otaStatus(widget.controllerBaseUrl);
+    try {
+      return await box.otaStatus();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// null = กล่องรับคำสั่งแล้ว
+  Future<String?> _otaCommand({required bool install}) async {
+    final box = widget.box;
+    if (box == null) {
+      return install
+          ? _svc.otaStartInstall(widget.controllerBaseUrl)
+          : _svc.otaStartCheck(widget.controllerBaseUrl);
+    }
+    try {
+      await (install ? box.otaInstall() : box.otaCheck());
+      return null;
+    } on Esp32HttpException catch (e) {
+      return e.errorCode ?? '$e';
+    } catch (e) {
+      return '$e';
+    }
+  }
 
   @override
   void initState() {
@@ -148,23 +183,29 @@ class _UpdateScreenState extends State<UpdateScreen> {
       case 'network':
         return _t('ต่อกล่องไม่ได้', 'Cannot reach the controller');
       default:
+        if (code == 'path_not_allowed') {
+          return _t('กล่องรุ่นนี้ต้องอัปเดตตอนอยู่ใน Wi-Fi เดียวกันก่อนหนึ่งครั้ง', 'Update once on the same Wi-Fi first');
+        }
         if (code.startsWith('manifest_http_404')) {
           return _t(
             'ยังไม่มีรุ่นเฟิร์มแวร์ที่เผยแพร่',
             'No firmware release yet',
           );
         }
-        return '${_t('ผิดพลาด', 'Error')}: $code';
+        return commandErrorText(code, thai: Localizations.localeOf(context).languageCode == 'th');
     }
   }
 
   Future<void> _poll({required bool untilIdle}) async {
+    final before = (_fw?['currentBuild'] as num?)?.toInt();
+    var rebooted = false;
     for (var i = 0; i < 400 && mounted; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 1500));
-      final st = await _svc.otaStatus(widget.controllerBaseUrl);
+      final st = await _otaStatus();
       if (!mounted) return;
       if (st == null) {
         // กล่องกำลังรีสตาร์ต
+        rebooted = true;
         setState(
           () => _fwMsg = _t(
             'กล่องกำลังรีสตาร์ต...',
@@ -180,6 +221,12 @@ class _UpdateScreenState extends State<UpdateScreen> {
         return;
       }
       if (untilIdle && (state == 'checked' || state == 'idle')) return;
+      final build = (st['currentBuild'] as num?)?.toInt();
+      if (!untilIdle && state == 'idle' && (rebooted || i > 20) && before != null && build == before) {
+        // บูตกลับมาด้วยรุ่นเดิม = กล่องย้อนกลับเอง (รุ่นใหม่เปิดไม่ขึ้น)
+        setState(() => _fwMsg = _t('ติดตั้งไม่สำเร็จ กล่องกลับไปใช้รุ่นเดิมให้แล้ว', 'Update failed; the box went back to the old version'));
+        return;
+      }
       if (!untilIdle && state == 'idle') {
         setState(
           () => _fwMsg = _t(
@@ -197,7 +244,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
       _fwBusy = true;
       _fwMsg = null;
     });
-    final err = await _svc.otaStartCheck(widget.controllerBaseUrl);
+    final err = await _otaCommand(install: false);
     if (err != null) {
       if (mounted) {
         setState(() {
@@ -240,7 +287,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
       _fwBusy = true;
       _fwMsg = null;
     });
-    final err = await _svc.otaStartInstall(widget.controllerBaseUrl);
+    final err = await _otaCommand(install: true);
     if (err != null) {
       if (mounted) {
         setState(() {
@@ -254,230 +301,202 @@ class _UpdateScreenState extends State<UpdateScreen> {
     if (mounted) setState(() => _fwBusy = false);
   }
 
+  /// หัวการ์ด: ไอคอนสี + ชื่อ + รุ่นที่ใช้อยู่
+  Widget _head(IconData icon, Color color, String title, String sub, {Key? subKey}) => Row(children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: context.isDark ? .24 : .13),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: color, size: 24),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(color: context.titleColor, fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(sub, key: subKey, style: TextStyle(color: context.mutedColor, fontSize: 13)),
+          ]),
+        ),
+      ]);
+
+  Widget _result(String text, {required bool good, Key? key}) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: (good ? kLeaf : kSun).withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(text, key: key, style: TextStyle(color: context.titleColor, fontWeight: FontWeight.w700, height: 1.4)),
+        ),
+      );
+
+  Widget _busyIcon(bool busy, IconData icon) => busy
+      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+      : Icon(icon);
+
+  Widget _button({required Key key, required bool busy, required IconData icon, required String text, VoidCallback? onTap, bool strong = false}) {
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(50)),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+    );
+    final label = Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800));
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: strong
+          ? FilledButton.icon(key: key, style: style, onPressed: busy ? null : onTap, icon: _busyIcon(busy, icon), label: label)
+          : FilledButton.tonalIcon(key: key, style: style, onPressed: busy ? null : onTap, icon: _busyIcon(busy, icon), label: label),
+    );
+  }
+
   Widget _firmwareCard() {
     final fw = _fw;
     final avail = fw?['updateAvailable'] == true;
     final done = (fw?['done'] as num?)?.toInt();
     final total = (fw?['total'] as num?)?.toInt();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _t('เฟิร์มแวร์กล่อง (ออนไลน์)', 'Controller firmware (online)'),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _t(
-                'กล่องต้องต่อ Wi-Fi ที่มีอินเทอร์เน็ต แล้วมันจะดาวน์โหลดรุ่นใหม่เอง (ตรวจ SHA-256 ก่อนเขียน)',
-                'The controller must be on a Wi-Fi with internet; it downloads the new build itself (SHA-256 verified).',
-              ),
-            ),
-            if (fw != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  '${_t('รุ่นในกล่อง', 'On controller')}: build ${fw['currentBuild']}'
-                  '${fw['latestBuild'] != null ? '  •  ${_t('รุ่นล่าสุด', 'Latest')}: build ${fw['latestBuild']}' : ''}',
-                  key: const Key('fw_versions'),
-                ),
-              ),
-            if (fw != null && fw['latestBuild'] != null)
-              Text(
-                avail
-                    ? _t('มีรุ่นใหม่', 'Update available')
-                    : _t('เป็นรุ่นล่าสุดแล้ว', 'Up to date'),
-                key: const Key('fw_result'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            if (done != null && total != null && total > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: LinearProgressIndicator(value: done / total),
-              ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton.icon(
-                  key: const Key('fw_check'),
-                  onPressed: _fwBusy ? null : _fwCheck,
-                  icon: const Icon(Icons.cloud_sync_rounded),
-                  label: Text(_t('ตรวจสอบเฟิร์มแวร์ออนไลน์', 'Check online')),
-                ),
-                if (avail)
-                  OutlinedButton.icon(
-                    key: const Key('fw_install'),
-                    onPressed: _fwBusy ? null : _fwInstall,
-                    icon: const Icon(Icons.system_update_alt_rounded),
-                    label: Text(_t('อัปเดตออนไลน์', 'Install update')),
-                  ),
-              ],
-            ),
-            if (_fwMsg != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  _fwMsg!,
-                  key: const Key('fw_msg'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-          ],
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (fw == null)
+          _head(Icons.developer_board_rounded, kTeal, _t('กล่องควบคุม', 'Control box'),
+              _t('กล่องดาวน์โหลดรุ่นใหม่เอง แล้วตรวจไฟล์ก่อนติดตั้ง', 'The box downloads and verifies the update itself'))
+        else
+          _head(
+            Icons.developer_board_rounded,
+            kTeal,
+            _t('กล่องควบคุม', 'Control box'),
+            '${_t('รุ่นในกล่อง', 'On the box')} ${fw['currentBuild']}'
+            '${fw['latestBuild'] != null ? ' · ${_t('รุ่นล่าสุด', 'latest')} ${fw['latestBuild']}' : ''}',
+            subKey: const Key('fw_versions'),
+          ),
+        if (fw != null && fw['latestBuild'] != null)
+          _result(
+            avail ? _t('มีรุ่นใหม่ให้ติดตั้ง', 'Update available') : _t('เป็นรุ่นล่าสุดแล้ว', 'Up to date'),
+            good: !avail,
+            key: const Key('fw_result'),
+          ),
+        if (done != null && total != null && total > 0) ...[
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(value: (done / total).clamp(0.0, 1.0), minHeight: 8),
+          ),
+          const SizedBox(height: 4),
+          Text(_t('ดาวน์โหลดแล้ว ${(done * 100 / total).round()}% อย่าถอดไฟ', '${(done * 100 / total).round()}% downloaded. Keep power on.'),
+              style: TextStyle(color: context.mutedColor, fontSize: 12.5)),
+        ],
+        if (_fwMsg != null) _result(_fwMsg!, good: false, key: const Key('fw_msg')),
+        if (avail)
+          _button(
+            key: const Key('fw_install'),
+            busy: _fwBusy,
+            icon: AppIcons.download,
+            text: _t('ติดตั้งรุ่นใหม่', 'Install update'),
+            onTap: _fwInstall,
+            strong: true,
+          ),
+        _button(
+          key: const Key('fw_check'),
+          busy: _fwBusy,
+          icon: AppIcons.refreshCw,
+          text: _t('ตรวจรุ่นของกล่อง', 'Check the box'),
+          onTap: _fwCheck,
+          strong: !avail,
         ),
-      ),
+      ]),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _appCard() {
     final info = _info;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _t('อัปเดต', 'Updates'),
-          style: const TextStyle(fontWeight: FontWeight.w900),
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _head(AppIcons.smartphone, kWater, _t('แอปในมือถือ', 'Phone app'),
+            '${_t('รุ่นที่ใช้อยู่', 'Installed')} $_version ($_build)', subKey: const Key('upd_current')),
+        if (_checked && info == null)
+          _result(
+            _t('ตรวจไม่ได้ตอนนี้ (ไม่มีอินเทอร์เน็ต หรือยังไม่มีรุ่นที่เผยแพร่)', 'Could not check (offline or nothing published yet)'),
+            good: false,
+            key: const Key('upd_unknown'),
+          ),
+        if (info != null)
+          _result(
+            info.hasUpdate
+                ? '${_t('มีรุ่นใหม่', 'New version')} ${info.latestVersion} (${info.latestBuild})'
+                    '${info.notes.isEmpty ? '' : '\n${info.notes}'}'
+                : _t('เป็นรุ่นล่าสุดแล้ว', 'You are up to date'),
+            good: !info.hasUpdate,
+            key: const Key('upd_result'),
+          ),
+        if (info?.hasUpdate == true)
+          _button(
+            key: const Key('upd_download'),
+            busy: false,
+            icon: AppIcons.download,
+            text: _t('ดาวน์โหลดและติดตั้งทับ', 'Download and install'),
+            onTap: _download,
+            strong: true,
+          ),
+        _button(
+          key: const Key('upd_check'),
+          busy: _checking,
+          icon: AppIcons.refreshCw,
+          text: _t('ตรวจรุ่นของแอป', 'Check the app'),
+          onTap: _check,
+          strong: info?.hasUpdate != true,
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _t('อัปเดตแอป', 'App update'),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${_t('เวอร์ชันที่ติดตั้ง', 'Installed')}: $_version+$_build',
-                    key: const Key('upd_current'),
-                  ),
-                  if (_checked && info == null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _t(
-                          'ตรวจสอบไม่ได้ (ไม่มีอินเทอร์เน็ตหรือยังไม่มีรุ่นใหม่ที่เผยแพร่)',
-                          'Could not check (offline or no release published)',
-                        ),
-                        key: const Key('upd_unknown'),
-                      ),
-                    ),
-                  if (info != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        info.hasUpdate
-                            ? '${_t('มีรุ่นใหม่', 'New version')}: ${info.latestVersion}+${info.latestBuild}'
-                            : _t('เป็นรุ่นล่าสุดแล้ว', 'You are up to date'),
-                        key: const Key('upd_result'),
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        key: const Key('upd_check'),
-                        onPressed: _checking ? null : _check,
-                        icon: const Icon(AppIcons.cloudDownload),
-                        label: Text(_t('ตรวจสอบอัปเดต', 'Check for update')),
-                      ),
-                      if (info?.hasUpdate == true)
-                        OutlinedButton.icon(
-                          key: const Key('upd_download'),
-                          onPressed: _download,
-                          icon: const Icon(AppIcons.download),
-                          label: Text(
-                            _t('ดาวน์โหลดและติดตั้งทับ', 'Download & install'),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _t(
-                      'ติดตั้งทับได้โดยไม่ต้องลบแอปเดิม ข้อมูลในเครื่องยังอยู่ (ต้องเปิดอนุญาตติดตั้งจากเบราว์เซอร์ครั้งแรก)',
-                      'Installs over the existing app and keeps your data (allow installs from your browser the first time).',
-                    ),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _firmwareCard(),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _t(
-                      'ทางสำรอง: อัปโหลดไฟล์ .bin เอง',
-                      'Fallback: upload a .bin file',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _t(
-                      'ดาวน์โหลดไฟล์ .bin ของเฟิร์มแวร์ไว้ในมือถือก่อน แล้วต่อ Wi-Fi ของกล่อง เลือกไฟล์เพื่ออัปโหลด',
-                      'Download the firmware .bin to your phone first, join the controller Wi-Fi, then pick the file.',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    key: const Key('ota_pick'),
-                    onPressed: _uploading ? null : _pickAndFlash,
-                    icon: _uploading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.memory_rounded),
-                    label: Text(
-                      _t('เลือกไฟล์ .bin และอัปเดต', 'Pick .bin and update'),
-                    ),
-                  ),
-                  if (_otaMsg != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        _otaMsg!,
-                        key: const Key('ota_msg'),
-                        style: TextStyle(
-                          color: _otaOk
-                              ? const Color(0xFF2E7D32)
-                              : const Color(0xFFD32F2F),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(height: 10),
+        Text(
+          _t('ติดตั้งทับได้เลย ข้อมูลเดิมไม่หาย ครั้งแรกมือถือจะถามอนุญาตติดตั้งจากเบราว์เซอร์',
+              'Installs over the current app and keeps your data. Allow installs from your browser the first time.'),
+          style: TextStyle(color: context.mutedColor, fontSize: 12.5, height: 1.45),
+        ),
+      ]),
     );
   }
+
+  /// ทางสำรองสำหรับช่าง: เก็บพับไว้ ไม่ให้ผู้ใช้ทั่วไปสับสน
+  Widget _manualCard() => Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const Key('ota_manual'),
+            leading: const Icon(Icons.memory_rounded, color: kSoil),
+            title: Text(_t('สำหรับช่าง: ส่งไฟล์ .bin เอง', 'Installers: send a .bin file'),
+                style: TextStyle(color: context.titleColor, fontSize: 15, fontWeight: FontWeight.w800)),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+            children: [
+              Text(
+                _t('ใช้เมื่อกล่องไม่มีอินเทอร์เน็ต ต้องอยู่ Wi-Fi เดียวกับกล่อง',
+                    'Use when the box has no internet. Stay on the same Wi-Fi as the box.'),
+                style: TextStyle(color: context.mutedColor, fontSize: 13),
+              ),
+              _button(
+                key: const Key('ota_pick'),
+                busy: _uploading,
+                icon: AppIcons.cable,
+                text: _t('เลือกไฟล์ .bin', 'Pick a .bin file'),
+                onTap: _pickAndFlash,
+              ),
+              if (_otaMsg != null) _result(_otaMsg!, good: _otaOk, key: const Key('ota_msg')),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => SubPage(
+        title: _t('อัปเดต', 'Updates'),
+        children: [
+          _appCard(),
+          const SizedBox(height: 14),
+          _firmwareCard(),
+          const SizedBox(height: 14),
+          _manualCard(),
+        ],
+      );
 }

@@ -135,9 +135,11 @@ class _ClockCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Text(
-                        'DS3231',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                      const Flexible(
+                        child: Text(
+                          'นาฬิกาของกล่อง',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       _StatusPill(ready: ready),
@@ -148,13 +150,15 @@ class _ClockCard extends StatelessWidget {
                     ready
                         ? '${_date(clock.dateTimeLocal)} • ${_time(clock.dateTimeLocal)}'
                         : clock.lostPower
-                        ? 'ถ่านสำรองหรือเวลาของ RTC ต้องตรวจสอบ'
-                        : 'ยังอ่านเวลาจาก RTC ไม่ได้',
+                        ? 'ถ่านสำรองของนาฬิกาหมด หรือยังไม่เคยตั้งเวลา'
+                        : 'ยังไม่มีเวลา ให้กล่องต่ออินเทอร์เน็ต หรือกดปุ่มด้านขวา',
                   ),
                   const SizedBox(height: 2),
                   Text(
                     ready
-                        ? 'ใช้เวลานี้ควบคุมตาราง แม้อินเทอร์เน็ตไม่พร้อม'
+                        ? (clock.source == 'ntp'
+                              ? 'เวลาจากอินเทอร์เน็ต (ไม่พบโมดูลนาฬิกา ไฟดับแล้วไม่มีเน็ตเวลาจะหาย)'
+                              : 'ใช้เวลานี้ควบคุมตาราง แม้อินเทอร์เน็ตไม่พร้อม')
                         : 'ระบบตามเวลาจะถูกพักเพื่อความปลอดภัย',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

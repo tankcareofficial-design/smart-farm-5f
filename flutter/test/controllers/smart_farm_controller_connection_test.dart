@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_farm/controllers/smart_farm_controller.dart';
@@ -11,6 +13,15 @@ class _FakeHttpService extends Esp32HttpService {
   bool failClock = false;
   bool failSnapshot = false;
   bool failRelay = false;
+  Completer<void>? stateGate;
+  int emergencyCalls = 0;
+  final List<String> relayCalls = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> emergencyStop() async {
+    emergencyCalls++;
+    return <String, dynamic>{'ok': true, 'emergencyLatched': true};
+  }
 
   @override
   Future<Map<String, dynamic>> getDevice() async {
@@ -34,6 +45,8 @@ class _FakeHttpService extends Esp32HttpService {
   @override
   Future<Map<String, dynamic>> getState() async {
     if (failState) throw const Esp32HttpException('state failed');
+    final gate = stateGate;
+    if (gate != null) await gate.future;
     return <String, dynamic>{
       'ok': true,
       'deviceId': 'sf-test',
@@ -81,6 +94,7 @@ class _FakeHttpService extends Esp32HttpService {
     int overrideSeconds = 300,
   }) async {
     if (failRelay) throw const Esp32HttpException('relay failed');
+    relayCalls.add('$channel:$on:$overrideSeconds');
     return <String, dynamic>{
       'ok': true,
       'channel': channel,
@@ -193,6 +207,47 @@ void main() {
     expect(controller.consecutiveFailures, 0);
     expect(controller.clockFailures, 1);
     expect(controller.snapshotFailures, 1);
+    controller.dispose();
+  });
+
+  Future<(SmartFarmController, _FakeHttpService)> slowPoll() async {
+    final http = _FakeHttpService();
+    final controller = SmartFarmController(
+      httpService: http,
+      pollInterval: const Duration(hours: 1),
+    );
+    await controller.connect();
+    http.stateGate = Completer<void>();
+    unawaited(controller.refreshState()); // กำลังอ่านค่า ค้างอยู่
+    await Future<void>.delayed(Duration.zero);
+    return (controller, http);
+  }
+
+  test('emergency stop is sent even while a slow poll is running', () async {
+    final (controller, http) = await slowPoll();
+    expect(await controller.emergencyStop(), isTrue);
+    expect(http.emergencyCalls, 1);
+    expect(controller.emergencyLatched, isTrue);
+    // ผลอ่านที่เริ่มก่อนกดหยุด ห้ามทับสถานะฉุกเฉิน
+    http.stateGate!.complete();
+    http.stateGate = null;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(controller.emergencyLatched, isTrue);
+    controller.dispose();
+  });
+
+  test('relay taps during a poll are sent and not overwritten by old state', () async {
+    final (controller, http) = await slowPoll();
+    final a = controller.setRelay(0, true);
+    final b = controller.setRelayTimed(3, true, 900);
+    expect(await a, isTrue);
+    expect(await b, isTrue);
+    expect(http.relayCalls, <String>['0:true:300', '3:true:900']);
+    expect(controller.relays[3].autoOffAt, isNotNull);
+    http.stateGate!.complete();
+    http.stateGate = null;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(controller.relays[0].on, isTrue);
     controller.dispose();
   });
 }

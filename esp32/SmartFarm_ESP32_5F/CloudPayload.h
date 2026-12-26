@@ -252,6 +252,10 @@ inline bool rpcPathAllowed(const char *p, size_t len) {
     if (!ok) return false;
     if (c == '.' && i + 1 < len && p[i + 1] == '.') return false;
   }
+  // อัปเดตออนไลน์: กล่องดาวน์โหลดเองจากที่อยู่ตายตัวและตรวจ SHA-256 จึงให้เจ้าของสั่งจากไกลได้
+  // ส่วนการส่งไฟล์เฟิร์มแวร์ตรง (/api/v3/ota) ทำได้ในบ้านเท่านั้น
+  static const char *otaOk[] = {"/api/v3/ota/status", "/api/v3/ota/check", "/api/v3/ota/install"};
+  for (const char *a : otaOk) if (len == strlen(a) && strncmp(p, a, len) == 0) return true;
   static const char *blocked[] = {"/api/v3/ota", "/api/v3/cloud", "/api/wifi", "/api/v3/pair"};
   for (const char *b : blocked) {
     const size_t bl = strlen(b);

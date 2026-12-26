@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'alerts/alert_background.dart';
+import 'alerts/alert_service.dart';
+import 'alerts/phone_notifier.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/theme/sf_theme.dart';
 import 'models/app_settings.dart';
@@ -8,6 +13,7 @@ import 'screens/splash_screen.dart';
 import 'services/auth_scope.dart';
 import 'services/auth_service.dart';
 import 'services/firebase_auth_service.dart';
+import 'services/firebase_cloud_farm_service.dart';
 import 'stores/settings_store.dart';
 
 Future<void> main() async {
@@ -20,6 +26,16 @@ Future<void> main() async {
   // และแอปทำงานโหมด Local ตามปกติ (available = false)
   final AuthService auth = FirebaseAuthService();
   await auth.init();
+
+  if (auth.available) {
+    // เตือนทันทีระหว่างเปิดแอป + งานเบื้องหลังตอนปิดแอป
+    AlertService(
+      auth: auth,
+      cloud: FirebaseCloudFarmService(),
+      notifier: LocalPhoneNotifier(),
+    ).start();
+    unawaited(registerAlertBackground());
+  }
 
   runApp(SmartFarmApp(settingsStore: settingsStore, auth: auth));
 }

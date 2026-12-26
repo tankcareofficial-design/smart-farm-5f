@@ -129,7 +129,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: t('อัปเดต', 'Updates'),
                 subtitle: t('แอปและเฟิร์มแวร์กล่อง', 'App and box firmware'),
                 last: true,
-                onTap: () => _push(UpdateScreen(controllerBaseUrl: settings.controllerBaseUrl)),
+                onTap: () => _push(UpdateScreen(
+                  controllerBaseUrl: settings.controllerBaseUrl,
+                  box: c.http,
+                )),
               ),
             ]),
             SectionTitle(t('การตั้งค่า', 'Settings')),

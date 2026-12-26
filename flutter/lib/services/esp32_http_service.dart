@@ -210,6 +210,16 @@ class Esp32HttpService {
     'overrideSeconds': overrideSeconds,
   });
 
+  /// อัปเดตกล่องออนไลน์ (กล่องดาวน์โหลดเอง ตรวจ SHA-256) ใช้ได้ทั้งในบ้านและผ่านอินเทอร์เน็ต
+  Future<Map<String, dynamic>> otaStatus() async {
+    final data = await _getJsonWithRetry('/api/v3/ota/status');
+    final ota = data['ota'];
+    return ota is Map ? Map<String, dynamic>.from(ota) : <String, dynamic>{};
+  }
+
+  Future<void> otaCheck() => _postJson('/api/v3/ota/check', const <String, dynamic>{});
+  Future<void> otaInstall() => _postJson('/api/v3/ota/install', const <String, dynamic>{});
+
   Future<Map<String, dynamic>> saveDeviceProfile(
     Map<String, dynamic> profile,
   ) => _postJson('/api/v3/devices/config', profile);

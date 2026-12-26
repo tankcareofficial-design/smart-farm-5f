@@ -121,7 +121,11 @@ int main() {
   CHECK(rpcPathAllowed("/api/state"));
   CHECK(rpcPathAllowed("/api/v3/snapshot"));
   CHECK(rpcPathAllowed("/api/relay?x=1&y=2"));
-  CHECK(!rpcPathAllowed("/api/v3/ota/install"));
+  CHECK(rpcPathAllowed("/api/v3/ota/install"));
+  CHECK(rpcPathAllowed("/api/v3/ota/status"));
+  CHECK(!rpcPathAllowed("/api/v3/ota"));
+  CHECK(!rpcPathAllowed("/api/v3/ota/installx"));
+  CHECK(!rpcPathAllowed("/api/v3/ota?x=1"));
   CHECK(!rpcPathAllowed("/api/v3/cloud/config"));
   CHECK(!rpcPathAllowed("/api/wifi/connect"));
   CHECK(!rpcPathAllowed("/api/v3/pair"));

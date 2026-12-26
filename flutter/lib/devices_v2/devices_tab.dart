@@ -10,6 +10,7 @@ import '../core/localization/app_localizations.dart';
 import '../core/ui/farm_kit.dart';
 import '../core/widgets/sf_card.dart';
 import '../core/widgets/sf_motion.dart';
+import '../home/device_reason.dart';
 import '../models/output_device.dart';
 import '../pages/mist_page.dart';
 import '../plots/add_plot_wizard.dart';
@@ -65,6 +66,9 @@ class DevicesTab extends StatelessWidget {
           plots: plotSummaries(ai.ai, thai: thai),
           relayOn: _relayOn,
           thai: thai,
+          autoOff: (ch) => ch >= 1 && ch <= controller.relays.length
+              ? autoOffText(controller.relays[ch - 1].autoOffAt, DateTime.now(), thai: thai)
+              : '',
         );
         final running = rows.where((r) => r.on).length;
         return Scaffold(
@@ -270,7 +274,7 @@ class _DeviceTile extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(row.status,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: statusColor)),
           ]),
@@ -283,13 +287,25 @@ class _DeviceTile extends StatelessWidget {
         else if (d != null && (row.mode == WorkMode.manual || row.isAi))
           Switch.adaptive(
             value: row.on,
-            onChanged: canSwitch ? (v) => store.setOutputState(d.id, v) : null,
+            onChanged: canSwitch ? (v) => switchDevice(context, store, d.id, v) : null,
           )
         else
           Icon(AppIcons.chevronRight, color: cs.onSurfaceVariant),
       ]),
     );
   }
+}
+
+/// สั่งเปิด-ปิด และบอกผู้ใช้เสมอถ้าไม่สำเร็จ (เดิมสวิตช์เด้งกลับเงียบ ๆ)
+Future<void> switchDevice(BuildContext context, DeviceStore store, String id, bool on, {Duration? duration}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final thai = Localizations.localeOf(context).languageCode == 'th';
+  final ok = on && duration != null ? await store.turnOnFor(id, duration) : await store.setOutputState(id, on);
+  if (ok) return;
+  messenger?.showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    content: Text(commandErrorText(store.lastCommandError ?? '', thai: thai)),
+  ));
 }
 
 /// จัดการอุปกรณ์ 1 ตัว: เปิด-ปิดตอนนี้ + เลือกวิธีทำงาน + แก้ไข/ลบ
@@ -491,13 +507,31 @@ class DeviceManageSheet extends StatelessWidget {
             ]),
             if (d != null) ...<Widget>[
               const SizedBox(height: 16),
+              if (row.mode == WorkMode.manual) ...<Widget>[
+                _RunTimePicker(
+                  deviceId: d.id,
+                  enabled: canSwitch,
+                  leftText: autoOffText(
+                    row.channel >= 1 && row.channel <= controller.relays.length
+                        ? controller.relays[row.channel - 1].autoOffAt
+                        : null,
+                    DateTime.now(),
+                    thai: Localizations.localeOf(context).languageCode == 'th',
+                  ),
+                  onChanged: on ? (v) => switchDevice(context, store, d.id, true, duration: v) : null,
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(children: <Widget>[
                 Expanded(
                   child: SizedBox(
                     height: 52,
                     child: FilledButton.icon(
                       key: const Key('manage-on'),
-                      onPressed: canSwitch && !on ? () => store.setOutputState(d.id, true) : null,
+                      onPressed: canSwitch && !on
+                          ? () => switchDevice(context, store, d.id, true,
+                              duration: row.mode == WorkMode.manual ? _RunTimePicker.chosen(d.id) : null)
+                          : null,
                       icon: const Icon(AppIcons.power),
                       label: Text(_t(context, 'เปิด', 'On'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     ),
@@ -509,7 +543,7 @@ class DeviceManageSheet extends StatelessWidget {
                     height: 52,
                     child: OutlinedButton.icon(
                       key: const Key('manage-off'),
-                      onPressed: canSwitch && on ? () => store.setOutputState(d.id, false) : null,
+                      onPressed: canSwitch && on ? () => switchDevice(context, store, d.id, false) : null,
                       icon: const Icon(AppIcons.powerOff),
                       label: Text(_t(context, 'ปิด', 'Off'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     ),
@@ -520,8 +554,11 @@ class DeviceManageSheet extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    _t(context, 'กดเองได้ทุกเมื่อ ระบบอัตโนมัติจะกลับมาทำงานเองภายใน 5 นาที',
-                        'You can override any time; automation resumes within 5 minutes.'),
+                    row.mode == WorkMode.condition
+                        ? _t(context, 'กดปิดเองได้ทุกเมื่อ แล้วจะกลับมาทำงานเองใน 30 นาที',
+                            'Switch it off any time; it resumes by itself within 30 minutes.')
+                        : _t(context, 'กดเองได้ทุกเมื่อ ระบบจะกลับไปทำตามแผนเอง',
+                            'Override any time; the plan resumes by itself.'),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -588,6 +625,76 @@ class DeviceManageSheet extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// เลือกว่าเปิดเองนานแค่ไหน กล่องปิดให้เมื่อครบเวลา (กันลืมปิดปั๊ม แม้มือถือหรือเน็ตหลุด)
+class _RunTimePicker extends StatefulWidget {
+  const _RunTimePicker({required this.deviceId, required this.enabled, required this.leftText, this.onChanged});
+
+  final String deviceId;
+  final bool enabled;
+  final String leftText;
+
+  /// มีค่าเมื่อเปิดอยู่: เลือกเวลาใหม่ = นับใหม่ทันที
+  final ValueChanged<Duration>? onChanged;
+
+  static final Map<String, Duration> _chosen = <String, Duration>{};
+  static Duration chosen(String id) => _chosen[id] ?? const Duration(minutes: 5);
+  static const List<Duration> choices = <Duration>[
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+    Duration(minutes: 30),
+    Duration(hours: 1),
+    Duration(hours: 3),
+    Duration(hours: 12),
+  ];
+
+  @override
+  State<_RunTimePicker> createState() => _RunTimePickerState();
+}
+
+class _RunTimePickerState extends State<_RunTimePicker> {
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final sel = _RunTimePicker.chosen(widget.deviceId);
+    String label(Duration d) => d.inMinutes < 60
+        ? context.l10n.text('${d.inMinutes} นาที', '${d.inMinutes} min')
+        : context.l10n.text('${d.inHours} ชม.', '${d.inHours} h');
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+      Row(children: <Widget>[
+        Expanded(
+          child: Text(context.l10n.text('เปิดนานแค่ไหน', 'Run for how long'),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        ),
+        if (widget.leftText.isNotEmpty)
+          Text(widget.leftText,
+              key: const Key('manage-auto-off'),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.primary)),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 6, children: <Widget>[
+        for (final d in _RunTimePicker.choices)
+          ChoiceChip(
+            key: Key('run-${d.inMinutes}'),
+            label: Text(label(d)),
+            selected: d == sel,
+            onSelected: widget.enabled
+                ? (_) {
+                    setState(() => _RunTimePicker._chosen[widget.deviceId] = d);
+                    widget.onChanged?.call(d);
+                  }
+                : null,
+          ),
+      ]),
+      const SizedBox(height: 4),
+      Text(
+        context.l10n.text('กล่องปิดให้เองเมื่อครบเวลา แม้มือถือปิดหรือเน็ตหลุด',
+            'The box switches it off on time, even if your phone or internet is off.'),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ]);
   }
 }
 

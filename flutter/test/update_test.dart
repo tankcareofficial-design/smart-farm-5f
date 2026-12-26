@@ -10,38 +10,30 @@ import 'package:smart_farm/services/update_service.dart';
 
 void main() {
   otaTests();
-  test('tag parsing and comparison', () {
-    expect(UpdateService.parseTag('v0.8.14+137')?.build, 137);
-    expect(UpdateService.parseTag('garbage'), isNull);
+  test('version comparison', () {
     expect(UpdateService.compareVersion('0.9.0', '0.8.13'), greaterThan(0));
     expect(UpdateService.compareVersion('0.8.13', '0.8.13'), 0);
   });
 
-  test('checkApp: newer release with apk => hasUpdate', () async {
-    final svc = UpdateService(
-      client: MockClient(
-        (_) async => http.Response(
-          jsonEncode({
-            'tag_name': 'v0.8.14+137',
-            'body': 'notes',
-            'assets': [
-              {
-                'name': 'smartfarm.apk',
-                'browser_download_url': 'https://x/a.apk',
-              },
-            ],
-          }),
-          200,
-        ),
-      ),
-    );
-    final i = await svc.checkApp(currentVersion: '0.8.13', currentBuild: 136);
-    expect(i?.hasUpdate, isTrue);
-    final same = await svc.checkApp(
-      currentVersion: '0.8.14',
-      currentBuild: 137,
-    );
-    expect(same?.hasUpdate, isFalse);
+  UpdateService serving(Map<String, Object?> manifest) => UpdateService(
+        client: MockClient((req) async {
+          expect(req.url.host, 'ok-42fab.web.app');
+          return http.Response(jsonEncode(manifest), 200);
+        }),
+      );
+
+  test('checkApp: newer build with a link => hasUpdate', () async {
+    final svc = serving({'version': '0.9.21', 'build': 160, 'url': 'https://x/a.apk', 'notes': 'n'});
+    expect((await svc.checkApp(currentVersion: '0.9.20', currentBuild: 159))?.hasUpdate, isTrue);
+    expect((await svc.checkApp(currentVersion: '0.9.21', currentBuild: 160))?.hasUpdate, isFalse);
+    expect((await svc.checkApp(currentVersion: '0.9.22', currentBuild: 161))?.hasUpdate, isFalse);
+  });
+
+  test('checkApp: refuses links that are not https and broken manifests', () async {
+    final insecure = serving({'version': '9.9.9', 'build': 999, 'url': 'http://x/a.apk'});
+    expect((await insecure.checkApp(currentVersion: '0.1', currentBuild: 1))?.hasUpdate, isFalse);
+    final broken = serving({'version': '<html>'});
+    expect(await broken.checkApp(currentVersion: '0.1', currentBuild: 1), isNull);
   });
 
   test('checkApp: offline => null', () async {
@@ -83,7 +75,7 @@ void main() {
     final svc = UpdateService(
       client: MockClient(
         (_) async => http.Response(
-          jsonEncode({'tag_name': 'v0.0.1', 'assets': []}),
+          jsonEncode({'version': '0.0.1', 'build': 1}),
           200,
         ),
       ),
@@ -177,6 +169,7 @@ void otaTests() {
         ),
       ),
     );
+    await t.ensureVisible(find.byKey(const Key('fw_check')));
     await t.tap(find.byKey(const Key('fw_check')));
     await t.pump(const Duration(seconds: 2));
     await t.pump();

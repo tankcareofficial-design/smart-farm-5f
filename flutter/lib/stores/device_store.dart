@@ -143,6 +143,34 @@ class DeviceStore extends ChangeNotifier {
     return future;
   }
 
+  /// เปิดอุปกรณ์แบบสั่งเองตามเวลาที่เลือก กล่องปิดเองเมื่อครบเวลา
+  Future<bool> turnOnFor(String id, Duration duration) async {
+    final index = _outputs.indexWhere((device) => device.id == id);
+    final controller = _controller;
+    if (index == -1 || !_outputs[index].enabled) return false;
+    if (controller == null || !controller.connected) {
+      _lastCommandError = 'ยังไม่ได้เชื่อมต่อกล่องควบคุม';
+      notifyListeners();
+      return false;
+    }
+    if (_pendingDeviceIds.contains(id)) return false;
+    _pendingDeviceIds.add(id);
+    _lastCommandError = null;
+    notifyListeners();
+    try {
+      final ok = await controller.setRelayTimed(
+        _outputs[index].channel - 1,
+        true,
+        duration.inSeconds,
+      );
+      if (!ok) _lastCommandError = controller.status;
+      return ok;
+    } finally {
+      _pendingDeviceIds.remove(id);
+      _syncFromController();
+    }
+  }
+
   Future<bool> _drainOutputCommands(
     String id,
     _DeviceCommandState state,
@@ -323,9 +351,15 @@ class DeviceStore extends ChangeNotifier {
         <String, dynamic>{
           'type': 'relay_pulse',
           'relayChannel': device.channel - 1,
+          // พัดลม/ไฟ เปิดยาวจนถึงค่าหยุด (ไม่กระพริบทุก 2 นาที) ส่วนน้ำให้เป็นรอบสั้นรอดูผล
           'durationSeconds': device.schedule.enabled
               ? durationMinutes * 60
-              : 120,
+              : switch (device.type) {
+                  OutputDeviceType.pump ||
+                  OutputDeviceType.valve ||
+                  OutputDeviceType.fogger => 120,
+                  _ => 1800,
+                },
         },
       ],
       'safety': <String, dynamic>{
@@ -376,10 +410,16 @@ class DeviceStore extends ChangeNotifier {
     }
     _controllerRestoreInProgress = true;
     try {
+      if (controller.snapshotFailures > 0) {
+        // ยังไม่ได้รายการจริงจากกล่องนี้ (ที่มีอยู่อาจเป็นของเก่า/กล่องอื่น) รอรอบถัดไป
+        _wasControllerConnected = false;
+        return;
+      }
       final savedControllerId = await _repository.loadControllerId();
       final remoteRules = controller.automationRules;
       final controllerChanged = savedControllerId != null && savedControllerId != controllerId;
-      if (remoteRules.isNotEmpty && (_outputs.isEmpty || controllerChanged)) {
+      // กล่องคือแหล่งข้อมูลจริง: เครื่องอื่นในบ้านอาจเพิ่ม/แก้อุปกรณ์ไว้ ดึงของกล่องมาใช้เสมอ
+      if (remoteRules.isNotEmpty && _pendingDeviceIds.isEmpty) {
         final restored = remoteRules.map((rule) {
           var daysMask = 0;
           for (final day in rule.daysOfWeek) {
@@ -411,7 +451,7 @@ class DeviceStore extends ChangeNotifier {
             enabled: rule.enabled,
             mode: mode,
             schedule: DeviceScheduleConfig(
-              enabled: mode == OutputControlMode.schedule,
+              enabled: mode != OutputControlMode.manual && _scheduleEnabled(raw, mode),
               hour: rule.hour,
               minute: rule.minute,
               endHour: rule.endHour ?? rule.hour,
@@ -419,7 +459,7 @@ class DeviceStore extends ChangeNotifier {
               daysMask: daysMask == 0 ? 0x7F : daysMask,
             ),
             condition: DeviceConditionConfig(
-              enabled: mode == OutputControlMode.automatic && condition != null,
+              enabled: mode != OutputControlMode.manual && condition != null,
               sensorId: condition?.sensorId ?? '',
               metric: condition?.metric ?? '',
               operator: condition?.operator ?? '<',
@@ -436,11 +476,23 @@ class DeviceStore extends ChangeNotifier {
         notifyListeners();
       } else if (remoteRules.isEmpty && _outputs.isNotEmpty && !controllerChanged) {
         await _syncAllProfiles();
+      } else if (remoteRules.isEmpty && controllerChanged && _outputs.isNotEmpty) {
+        // เปิดกล่องใหม่ที่ยังว่าง: รายการเดิมเป็นของกล่องอื่น (ยังอยู่ในกล่องนั้น)
+        _outputs.clear();
+        await _persist();
+        notifyListeners();
       }
       await _repository.saveControllerId(controllerId);
     } finally {
       _controllerRestoreInProgress = false;
     }
+  }
+
+  static bool _scheduleEnabled(Map<String, dynamic> raw, OutputControlMode mode) {
+    final trigger = raw['trigger'];
+    final schedule = trigger is Map ? trigger['schedule'] : null;
+    final enabled = schedule is Map ? schedule['enabled'] : null;
+    return enabled is bool ? enabled : mode == OutputControlMode.schedule;
   }
 
   void clearCommandError() {
@@ -492,8 +544,36 @@ class DeviceStore extends ChangeNotifier {
       final relayIndex = _outputs[i].channel - 1;
       if (relayIndex >= 0 && relayIndex < controller.relays.length) {
         final actual = controller.relays[relayIndex].on;
-        if (_outputs[i].isOn != actual) {
-          _outputs[i] = _outputs[i].copyWith(isOn: actual);
+        final before = _outputs[i];
+        var next = before.isOn == actual ? before : before.copyWith(isOn: actual);
+        if (next.mode == OutputControlMode.manual) {
+          // กล่องปิดเองเมื่อครบเวลา: สวิตช์ในแอปต้องกลับมาปิดด้วย
+          if (next.requestedOn != actual) {
+            next = next.copyWith(
+              requestedOn: actual,
+              runtimeState: actual ? 'running' : 'off',
+              waitingReason: '',
+            );
+          }
+        } else {
+          final runtime = controller.deviceRuntime
+              .where((r) => r.deviceId == next.id)
+              .firstOrNull;
+          if (runtime != null &&
+              (next.requestedOn != runtime.requestedOn ||
+                  next.runtimeState != runtime.status.name ||
+                  next.waitingReason != runtime.waitingReason ||
+                  next.remainingSeconds != runtime.remainingSeconds)) {
+            next = next.copyWith(
+              requestedOn: runtime.requestedOn,
+              runtimeState: runtime.status.name,
+              waitingReason: runtime.waitingReason,
+              remainingSeconds: runtime.remainingSeconds,
+            );
+          }
+        }
+        if (!identical(next, before)) {
+          _outputs[i] = next;
           changed = true;
         }
       }
@@ -508,7 +588,8 @@ class DeviceStore extends ChangeNotifier {
 
   Future<bool> emergencyStopAllOutputs() async {
     final controller = _controller;
-    if (controller == null || !controller.connected) {
+    // สัญญาณสะดุดก็ต้องลองส่งหยุดฉุกเฉินเสมอ
+    if (controller == null) {
       _lastCommandError = 'ยังไม่ได้เชื่อมต่อกล่องควบคุม';
       notifyListeners();
       return false;

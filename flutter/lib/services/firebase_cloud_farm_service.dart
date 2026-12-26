@@ -31,22 +31,29 @@ class FirebaseCloudFarmService implements CloudFarmService {
     throw const AuthFailure('network');
   }
 
-  @override
-  Stream<List<CloudDevice>> watchMine(String uid) => FirebaseFirestore.instance
+  static List<CloudDevice> _toDevices(QuerySnapshot<Map<String, dynamic>> q) =>
+      q.docs.map((d) {
+        final data = d.data();
+        final seen = data['lastSeen'];
+        return CloudDevice.fromMap(
+          d.id,
+          data,
+          lastSeen: seen is Timestamp ? seen.toDate() : null,
+        );
+      }).toList()..sort((a, b) => a.name.compareTo(b.name));
+
+  Query<Map<String, dynamic>> _mine(String uid) => FirebaseFirestore.instance
       .collection('devices')
-      .where('ownerUid', isEqualTo: uid)
-      .snapshots()
-      .map(
-        (q) => q.docs.map((d) {
-          final data = d.data();
-          final seen = data['lastSeen'];
-          return CloudDevice.fromMap(
-            d.id,
-            data,
-            lastSeen: seen is Timestamp ? seen.toDate() : null,
-          );
-        }).toList()..sort((a, b) => a.name.compareTo(b.name)),
-      );
+      .where('ownerUid', isEqualTo: uid);
+
+  @override
+  Stream<List<CloudDevice>> watchMine(String uid) =>
+      _mine(uid).snapshots().map(_toDevices);
+
+  /// อ่านครั้งเดียวจากเซิร์ฟเวอร์ (งานแจ้งเตือนเบื้องหลัง) ไม่ใช้แคช เพราะแคชเก่าทำให้เตือนผิด
+  Future<List<CloudDevice>> fetchMine(String uid) async => _toDevices(
+    await _mine(uid).get(const GetOptions(source: Source.server)).timeout(_wait),
+  );
 
   Future<FirebaseApp> _setupApp() async {
     for (final a in Firebase.apps) {

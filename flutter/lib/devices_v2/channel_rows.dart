@@ -4,6 +4,7 @@
 library;
 
 import '../ai/ai_explain.dart';
+import '../home/device_reason.dart';
 import '../models/output_device.dart';
 import '../plots/plot_view.dart';
 
@@ -45,6 +46,7 @@ String _metric(String m, bool thai) => switch (m) {
       'water_level' => thai ? 'ระดับน้ำ' : 'Water level',
       'battery' => thai ? 'แบตเตอรี่' : 'Battery',
       'solar' => thai ? 'โซลาร์' : 'Solar',
+      'voltage' => thai ? 'แรงดันไฟ' : 'Voltage',
       _ => thai ? 'เซนเซอร์' : 'Sensor',
     };
 
@@ -71,8 +73,19 @@ List<ChannelRow> buildChannelRows({
   required List<PlotSummary> plots,
   required bool Function(int channel) relayOn,
   required bool thai,
+  String Function(int channel)? autoOff,
 }) {
   String t(String th, String en) => thai ? th : en;
+  String statusOf(OutputDevice d, bool on) {
+    if (on) {
+      final left = autoOff?.call(d.channel) ?? '';
+      return left.isEmpty ? t('เปิดอยู่', 'On') : '${t('เปิดอยู่', 'On')} · $left';
+    }
+    if (d.mode == OutputControlMode.manual) return t('ปิดอยู่', 'Off');
+    final why = deviceReasonText(d.waitingReason, thai: thai);
+    return why.isEmpty ? t('ปิดอยู่', 'Off') : why;
+  }
+
   final byCh = <int, PlotSummary>{for (final p in plots) if (p.channel >= 1 && p.channel <= 8) p.channel: p};
   final rows = <ChannelRow>[];
   final seen = <int>{};
@@ -105,7 +118,7 @@ List<ChannelRow> buildChannelRows({
         OutputControlMode.automatic => WorkMode.condition,
       },
       modeLabel: modeText(d, thai: thai),
-      status: on ? t('เปิดอยู่', 'On') : t('ปิดอยู่', 'Off'),
+      status: statusOf(d, on),
       on: on,
       device: d,
       tone: on ? AiTone.active : AiTone.neutral,

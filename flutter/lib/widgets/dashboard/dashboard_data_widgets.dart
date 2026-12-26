@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/smart_farm_controller.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../devices_v2/devices_tab.dart' show switchDevice;
+import '../../home/device_reason.dart';
 import '../../core/theme/sf_colors.dart';
 import '../../core/theme/sf_radius.dart';
 import '../../core/theme/sf_text_styles.dart';
@@ -788,7 +790,7 @@ class _DeviceRow extends StatelessWidget {
             Switch.adaptive(
               value: requested,
               onChanged: enabled
-                  ? (value) => store.setOutputState(device.id, value)
+                  ? (value) => switchDevice(context, store, device.id, value)
                   : null,
             ),
         ],
@@ -798,7 +800,16 @@ class _DeviceRow extends StatelessWidget {
 
   String _runtimeLabel(BuildContext context) {
     if (device.isOn || device.runtimeState == 'running') {
-      return context.l10n.text('กำลังทำงาน', 'Running');
+      final index = device.channel - 1;
+      final left = index >= 0 && index < controller.relays.length
+          ? autoOffText(
+              controller.relays[index].autoOffAt,
+              DateTime.now(),
+              thai: Localizations.localeOf(context).languageCode == 'th',
+            )
+          : '';
+      final running = context.l10n.text('กำลังทำงาน', 'Running');
+      return left.isEmpty ? running : '$running · $left';
     }
     if (!device.requestedOn) {
       return switch (device.mode) {
@@ -821,7 +832,10 @@ class _DeviceRow extends StatelessWidget {
       );
     }
     if (device.waitingReason.isNotEmpty) {
-      return device.waitingReason;
+      return deviceReasonText(
+        device.waitingReason,
+        thai: Localizations.localeOf(context).languageCode == 'th',
+      );
     }
     return device.condition.enabled
         ? context.l10n.text('รอเงื่อนไขเซ็นเซอร์', 'Waiting for sensor rule')

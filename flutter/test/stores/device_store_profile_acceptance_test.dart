@@ -209,4 +209,19 @@ void main() {
     store.dispose();
     controller.dispose();
   });
+
+  test('switch follows the box when it turns a manual device off by itself', () async {
+    final controller = _ProfileController();
+    controller.relays[0] = controller.relays[0].copyWith(on: true);
+    final store = await _startStore(controller, _device(on: true));
+    expect(store.outputs.single.requestedOn, isTrue);
+    controller.relays[0] = controller.relays[0].copyWith(on: false);
+    controller.setBaseUrl('http://x'); // ไม่ทำอะไรเมื่อเชื่อมต่ออยู่
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    controller.notifyListeners();
+    expect(store.outputs.single.isOn, isFalse);
+    expect(store.outputs.single.requestedOn, isFalse);
+    store.dispose();
+    controller.dispose();
+  });
 }

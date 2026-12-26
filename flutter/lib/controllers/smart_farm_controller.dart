@@ -18,6 +18,7 @@ class RelayViewState {
     required this.name,
     required this.on,
     this.overrideActive = false,
+    this.autoOffAt,
   });
 
   final int channel;
@@ -25,12 +26,22 @@ class RelayViewState {
   final bool on;
   final bool overrideActive;
 
-  RelayViewState copyWith({String? name, bool? on, bool? overrideActive}) {
+  /// เวลาที่กล่องจะปิดช่องนี้เอง (สั่งเปิดเองมีเวลาเสมอ) null = ไม่ได้เปิดด้วยคำสั่งมือ
+  final DateTime? autoOffAt;
+
+  RelayViewState copyWith({
+    String? name,
+    bool? on,
+    bool? overrideActive,
+    DateTime? autoOffAt,
+    bool clearAutoOff = false,
+  }) {
     return RelayViewState(
       channel: channel,
       name: name ?? this.name,
       on: on ?? this.on,
       overrideActive: overrideActive ?? this.overrideActive,
+      autoOffAt: clearAutoOff ? null : autoOffAt ?? this.autoOffAt,
     );
   }
 }
@@ -98,6 +109,13 @@ class SmartFarmController extends ChangeNotifier {
 
   Timer? _pollTimer;
   bool _requestInProgress = false;
+
+  /// การอ่านค่าตามรอบ แยกจากคำสั่ง: ผู้ใช้กดปุ่มได้เสมอแม้กำลังอ่านค่าอยู่
+  bool _pollInProgress = false;
+
+  /// เพิ่มทุกครั้งที่ส่งคำสั่ง ใช้ทิ้งสถานะรีเลย์ที่อ่านไว้ก่อนคำสั่ง (ข้อมูลเก่ากว่าคำสั่ง)
+  int _commandEpoch = 0;
+  Future<void> _commandTail = Future<void>.value();
   bool _disposed = false;
   bool _pollingEnabled = false;
   int _connectionGeneration = 0;
@@ -155,7 +173,20 @@ class SmartFarmController extends ChangeNotifier {
       List<ControllerLogEntry>.unmodifiable(_logEntries);
 
   String get baseUrl => _http.baseUrl;
-  bool get requestInProgress => _requestInProgress;
+  bool get requestInProgress => _requestInProgress || _pollInProgress;
+
+  /// ส่งคำสั่งทีละรายการตามลำดับที่กด ไม่ทิ้งคำสั่งใด
+  Future<T> _command<T>(Future<T> Function() job) {
+    final done = Completer<T>();
+    _commandTail = _commandTail.whenComplete(() async {
+      try {
+        done.complete(await job());
+      } catch (error, stack) {
+        done.completeError(error, stack);
+      }
+    });
+    return done.future;
+  }
   bool get autoReconnectEnabled => _pollingEnabled;
   bool get hasDeviceData => deviceId != null || firmwareVersion != null;
 
@@ -344,12 +375,13 @@ class SmartFarmController extends ChangeNotifier {
   }
 
   Future<void> refreshState() async {
-    if (_requestInProgress || !_pollingEnabled) {
+    if (_requestInProgress || _pollInProgress || !_pollingEnabled) {
       return;
     }
 
     final int generation = _connectionGeneration;
-    _requestInProgress = true;
+    _pollInProgress = true;
+    final int epoch = _commandEpoch;
     final stopwatch = Stopwatch()..start();
 
     try {
@@ -359,7 +391,7 @@ class SmartFarmController extends ChangeNotifier {
       try {
         final state = await _http.getState();
         if (!_isCurrent(generation)) return;
-        _applyState(state);
+        _applyState(state, includeOutputs: epoch == _commandEpoch);
         stateFailures = 0;
         reachable = true;
       } catch (error) {
@@ -442,10 +474,8 @@ class SmartFarmController extends ChangeNotifier {
               'Live data updated ${_formatTime(lastUpdated!)}',
             );
     } finally {
-      if (_isCurrent(generation)) {
-        _requestInProgress = false;
-        _notify();
-      }
+      _pollInProgress = false;
+      if (_isCurrent(generation)) _notify();
     }
   }
 
@@ -477,13 +507,13 @@ class SmartFarmController extends ChangeNotifier {
       _applyClockPayload(data);
       clockFailures = 0;
       status = clock.valid
-          ? _text('ตั้งเวลา DS3231 สำเร็จ', 'DS3231 time synchronized')
-          : _text('DS3231 ยังไม่ยืนยันเวลา', 'DS3231 time is still invalid');
+          ? _text('ตั้งเวลาของกล่องสำเร็จ', 'Box time synchronized')
+          : _text('นาฬิกาของกล่องยังไม่พร้อม', 'Box clock is not ready yet');
       _addLog('CLOCK SYNC valid=${clock.valid} quality=${clock.quality}');
       _notify();
       return clock.valid;
     } catch (error) {
-      status = _text('ตั้งเวลา DS3231 ไม่สำเร็จ: $error', 'RTC sync failed: $error');
+      status = _text('ตั้งเวลาของกล่องไม่สำเร็จ: $error', 'Time sync failed: $error');
       _addLog('CLOCK SYNC ERROR $error');
       _notify();
       return false;
@@ -612,38 +642,24 @@ class SmartFarmController extends ChangeNotifier {
     }
   }
 
+  /// หยุดฉุกเฉิน: ส่งทันทีเสมอ ไม่รอคิว ไม่สนว่ากำลังอ่านค่าหรือส่งคำสั่งอื่นอยู่
   Future<bool> emergencyStop() async {
-    if (!connected || _requestInProgress) {
-      status = connected
-          ? _text(
-              'ระบบกำลังรับส่งข้อมูล กรุณาลองอีกครั้ง',
-              'A request is in progress. Please try again',
-            )
-          : _text(
-              'ยังไม่ได้เชื่อมต่อกล่องควบคุม',
-              'Control box is not connected',
-            );
-      _notify();
-      return false;
-    }
-
     final int generation = _connectionGeneration;
-    _requestInProgress = true;
+    _commandEpoch++;
     status = _text(
       'กำลังปิดอุปกรณ์ทุกช่อง...',
       'Turning off every output channel...',
     );
-    for (var i = 0; i < relays.length; i++) {
-      relays[i] = relays[i].copyWith(on: false, overrideActive: true);
-    }
     _notify();
 
     try {
       final response = await _http.emergencyStop();
-      if (!_isCurrent(generation)) return false;
+      if (_disposed) return false;
+      _commandEpoch++;
       emergencyLatched = response['emergencyLatched'] == true;
-      connected = true;
-      consecutiveFailures = 0;
+      for (var i = 0; i < relays.length; i++) {
+        relays[i] = relays[i].copyWith(on: false, overrideActive: true, clearAutoOff: true);
+      }
       status = _text(
         'ปิดฉุกเฉินแล้ว ระบบอัตโนมัติถูกล็อกไม่ให้เปิดรีเลย์',
         'Emergency stop is active. Automation cannot turn relays back on.',
@@ -659,52 +675,42 @@ class SmartFarmController extends ChangeNotifier {
       _addLog('POST /api/emergency-stop ERROR $error');
       return false;
     } finally {
-      if (_isCurrent(generation)) {
-        _requestInProgress = false;
-        _notify();
-      }
+      _notify();
     }
   }
 
   Future<bool> releaseEmergencyStop() async {
-    if (!connected || _requestInProgress) return false;
-    final int generation = _connectionGeneration;
-    _requestInProgress = true;
-    _notify();
-    try {
-      final response = await _http.releaseEmergencyStop();
-      if (!_isCurrent(generation)) return false;
-      emergencyLatched = response['emergencyLatched'] == true;
-      status = _text('ยกเลิกล็อกฉุกเฉินแล้ว', 'Emergency lock released');
-      return true;
-    } catch (error) {
-      if (!_isCurrent(generation)) return false;
-      status = _text(
-        'ยกเลิกล็อกฉุกเฉินไม่สำเร็จ: $error',
-        'Unable to release emergency lock: $error',
-      );
-      return false;
-    } finally {
-      if (_isCurrent(generation)) {
-        _requestInProgress = false;
+    if (!connected) return false;
+    return _command(() async {
+      final int generation = _connectionGeneration;
+      _commandEpoch++;
+      try {
+        final response = await _http.releaseEmergencyStop();
+        if (!_isCurrent(generation)) return false;
+        _commandEpoch++;
+        emergencyLatched = response['emergencyLatched'] == true;
+        status = _text('ยกเลิกล็อกฉุกเฉินแล้ว', 'Emergency lock released');
+        return true;
+      } catch (error) {
+        if (!_isCurrent(generation)) return false;
+        status = _text(
+          'ยกเลิกล็อกฉุกเฉินไม่สำเร็จ: $error',
+          'Unable to release emergency lock: $error',
+        );
+        return false;
+      } finally {
         _notify();
       }
-    }
+    });
   }
 
   /// เปิด/ปิดช่องแบบมีเวลา (เช่น "รดเลย 5 นาที") กล่องปิดเองเมื่อครบเวลา
-  Future<bool> setRelayTimed(int channel, bool on, int seconds) async {
-    if (!connected) return false;
-    try {
-      await _http.setRelay(channel: channel, on: on, overrideSeconds: seconds);
-      unawaited(refreshNow());
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> setRelayTimed(int channel, bool on, int seconds) =>
+      _sendRelay(channel, on, seconds);
 
-  Future<bool> setRelay(int channel, bool on) async {
+  Future<bool> setRelay(int channel, bool on) => _sendRelay(channel, on, 300);
+
+  Future<bool> _sendRelay(int channel, bool on, int seconds) async {
     if (channel < 0 || channel >= relays.length) {
       status = _text(
         'ช่องรีเลย์ไม่ถูกต้อง: $channel',
@@ -713,71 +719,64 @@ class SmartFarmController extends ChangeNotifier {
       _notify();
       return false;
     }
-
-    if (!connected || _requestInProgress) {
-      status = connected
-          ? _text(
-              'ระบบกำลังรับส่งข้อมูล กรุณาลองอีกครั้ง',
-              'A request is in progress. Please try again',
-            )
-          : _text(
-              'ยังไม่ได้เชื่อมต่อกล่องควบคุม',
-              'Control box is not connected',
-            );
+    if (!connected) {
+      status = _text(
+        'ยังไม่ได้เชื่อมต่อกล่องควบคุม',
+        'Control box is not connected',
+      );
       _notify();
       return false;
     }
 
-    final int generation = _connectionGeneration;
-    final previous = relays[channel];
-    relays[channel] = previous.copyWith(on: on);
-    _requestInProgress = true;
-    status = _text(
-      'กำลังสั่ง CH ${channel + 1}...',
-      'Sending command to CH ${channel + 1}...',
-    );
-    _notify();
-
-    var commandSucceeded = false;
-    try {
-      final response = await _http.setRelay(
-        channel: channel,
-        on: on,
-        overrideSeconds: 300,
-      );
-      if (!_isCurrent(generation)) return false;
-
-      relays[channel] = relays[channel].copyWith(
-        on: response['on'] == true,
-        overrideActive: response['overrideActive'] != false,
-      );
-      connected = true;
-      consecutiveFailures = 0;
+    final succeeded = await _command(() async {
+      final int generation = _connectionGeneration;
+      final previous = relays[channel];
+      _commandEpoch++;
+      relays[channel] = previous.copyWith(on: on, clearAutoOff: true);
       status = _text(
-        'สั่ง ${relays[channel].name} สำเร็จ',
-        '${relays[channel].name} updated successfully',
+        'กำลังสั่ง CH ${channel + 1}...',
+        'Sending command to CH ${channel + 1}...',
       );
-      commandSucceeded = true;
-      _addLog('POST /api/relay CH=$channel ON=${response['on']}');
-    } catch (error) {
-      if (!_isCurrent(generation)) return false;
-      relays[channel] = previous;
-      status = _text(
-        'สั่งรีเลย์ไม่สำเร็จ: $error',
-        'Relay command failed: $error',
-      );
-      _addLog('POST /api/relay ERROR $error');
-    } finally {
-      if (_isCurrent(generation)) {
-        _requestInProgress = false;
+      _notify();
+      try {
+        final response = await _http.setRelay(
+          channel: channel,
+          on: on,
+          overrideSeconds: seconds,
+        );
+        if (!_isCurrent(generation)) return false;
+        _commandEpoch++;
+        final nowOn = response['on'] == true;
+        relays[channel] = relays[channel].copyWith(
+          on: nowOn,
+          overrideActive: response['overrideActive'] != false,
+          autoOffAt: nowOn ? DateTime.now().add(Duration(seconds: seconds)) : null,
+          clearAutoOff: !nowOn,
+        );
+        connected = true;
+        consecutiveFailures = 0;
+        status = _text(
+          'สั่ง ${relays[channel].name} สำเร็จ',
+          '${relays[channel].name} updated successfully',
+        );
+        _addLog('POST /api/relay CH=$channel ON=${response['on']}');
+        return true;
+      } catch (error) {
+        if (!_isCurrent(generation)) return false;
+        relays[channel] = previous;
+        status = _text(
+          'สั่งรีเลย์ไม่สำเร็จ: $error',
+          'Relay command failed: $error',
+        );
+        _addLog('POST /api/relay ERROR $error');
+        return false;
+      } finally {
         _notify();
       }
-    }
+    });
 
-    if (_pollingEnabled && _isCurrent(generation)) {
-      await refreshState();
-    }
-    return commandSucceeded;
+    if (_pollingEnabled && !_disposed) unawaited(refreshState());
+    return succeeded;
   }
 
   String _text(String thai, String english) {
@@ -841,13 +840,13 @@ class SmartFarmController extends ChangeNotifier {
     }
   }
 
-  void _applyState(Map<String, dynamic> data) {
+  void _applyState(Map<String, dynamic> data, {bool includeOutputs = true}) {
     deviceId = _textOrNull(data['deviceId']) ?? deviceId;
     firmwareVersion = _textOrNull(data['firmwareVersion']) ?? firmwareVersion;
     protocolVersion = _toInt(data['protocolVersion']) ?? protocolVersion;
     apiVersion = _toInt(data['apiVersion']) ?? apiVersion;
     uptimeMs = _toInt(data['uptimeMs']);
-    emergencyLatched = data['emergencyLatched'] == true;
+    if (includeOutputs) emergencyLatched = data['emergencyLatched'] == true;
     wifiClientCount = _toInt(data['wifiClientCount']);
     wifiRssi = _toInt(data['rssi']) ?? wifiRssi;
     freeHeap = _toInt(data['freeHeap']) ?? freeHeap;
@@ -874,7 +873,27 @@ class SmartFarmController extends ChangeNotifier {
       humidity = _toDouble(metrics['humidity']);
     }
 
-    _applyRelayList(data['relays']);
+    if (includeOutputs) {
+      _applyRelayList(data['relays']);
+      _applyAutoOff(data['manualOverrides']);
+    }
+  }
+
+  void _applyAutoOff(dynamic raw) {
+    if (raw is! List) return;
+    final now = DateTime.now();
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final channel = _toInt(item['channel']);
+      if (channel == null || channel < 0 || channel >= relays.length) continue;
+      final left = _toInt(item['remainingSeconds']) ?? 0;
+      final timed = item['active'] == true && item['forcedOn'] == true && relays[channel].on;
+      if (timed && left > 0) {
+        relays[channel] = relays[channel].copyWith(autoOffAt: now.add(Duration(seconds: left)));
+      } else if (!timed || item['remainingSeconds'] != null) {
+        relays[channel] = relays[channel].copyWith(clearAutoOff: true);
+      }
+    }
   }
 
   void _applyAccessories(dynamic raw) {

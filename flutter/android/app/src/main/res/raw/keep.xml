@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ไอคอนแจ้งเตือนถูกเรียกด้วยชื่อจากฝั่ง Dart กันไม่ให้ถูกตัดทิ้งตอน build release -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_leaf" />

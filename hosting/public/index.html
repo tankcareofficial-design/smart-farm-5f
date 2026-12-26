@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smartfarm+ อัปเดต</title>
+<style>
+body{margin:0;font-family:system-ui,"Noto Sans Thai",sans-serif;background:#eaf6ee;color:#143d22;line-height:1.6}
+main{max-width:520px;margin:0 auto;padding:40px 20px}
+section{background:#fff;border:1px solid #d9eedf;border-radius:20px;padding:20px;margin-top:16px}
+a{color:#2e7d32;font-weight:700}
+h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Smartfarm+</h1>
+<p>ที่เก็บรุ่นล่าสุดของแอปและกล่องควบคุม</p>
+<section><h2>แอปในมือถือ</h2><p id="app">กำลังอ่านรุ่นล่าสุด</p></section>
+<section><h2>กล่องควบคุม</h2><p id="fw">กำลังอ่านรุ่นล่าสุด</p><p>อัปเดตกล่องได้จากในแอป: ตั้งค่า &gt; อัปเดต</p></section>
+</main>
+<script>
+async function show(id, file, link) {
+  const el = document.getElementById(id);
+  try {
+    const j = await (await fetch('/updates/' + file, { cache: 'no-store' })).json();
+    el.textContent = 'รุ่น ' + j.version + ' (' + j.build + ') ';
+    if (link && /^https:\/\//.test(j.url || '')) {
+      const a = document.createElement('a');
+      a.href = j.url; a.textContent = 'ดาวน์โหลด';
+      el.append(a);
+    }
+  } catch (e) { el.textContent = 'ยังไม่มีรุ่นที่เผยแพร่'; }
+}
+show('app', 'app.json', true); show('fw', 'firmware.json', false);
+</script>
+</body>
+</html>

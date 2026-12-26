@@ -12,6 +12,8 @@ class CloudDevice {
     this.soil,
     this.temp,
     this.hum,
+    this.water,
+    this.volts,
     this.firmware = '',
     this.ip = '',
     this.ackId = '',
@@ -30,6 +32,10 @@ class CloudDevice {
   final double? soil;
   final double? temp;
   final double? hum;
+
+  /// ระดับน้ำในถัง % และแรงดันไฟเลี้ยง (null = ไม่ได้ต่อเซ็นเซอร์ หรือกล่องรุ่นเก่า)
+  final double? water;
+  final double? volts;
   final String firmware;
 
   /// IP ในบ้าน ('' ถ้ายังไม่รู้)
@@ -61,6 +67,7 @@ class CloudDevice {
         : id;
     final relays = m['relays'];
     final ack = m['ack'];
+    final ext = m['ext'];
     return CloudDevice(
       id: id,
       name: name,
@@ -70,6 +77,8 @@ class CloudDevice {
       soil: _num(m['soil']),
       temp: _num(m['temp']),
       hum: _num(m['hum']),
+      water: ext is Map ? _num(ext['water']) : null,
+      volts: ext is Map ? _num(ext['volts']) : null,
       firmware: m['fw'] is String ? m['fw'] as String : '',
       ip: m['ip'] is String ? m['ip'] as String : '',
       ackId: ack is Map && ack['id'] is String ? ack['id'] as String : '',

@@ -86,7 +86,7 @@ service cloud.firestore {
       allow update: if request.auth != null
           && resource.data.deviceUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen', 'ack', 'res'])
+               .hasOnly(['relays', 'emergency', 'soil', 'temp', 'hum', 'rssi', 'fw', 'build', 'ip', 'lastSeen', 'ack', 'res', 'ext'])
           && request.resource.data.relays is int
           && request.resource.data.relays >= 0 && request.resource.data.relays <= 255
           && request.resource.data.emergency is bool
@@ -100,6 +100,12 @@ service cloud.firestore {
           && request.resource.data.ip is string
           && request.resource.data.ip.size() <= 15
           && request.resource.data.lastSeen == request.time
+          // ext = ระดับน้ำ แรงดัน แสง (กล่องรุ่น cloud-16 ขึ้นไป)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ext'])
+              || (request.resource.data.ext.keys().hasOnly(['water', 'volts', 'lux'])
+                  && (request.resource.data.ext.water == null || request.resource.data.ext.water is number)
+                  && (request.resource.data.ext.volts == null || request.resource.data.ext.volts is number)
+                  && (request.resource.data.ext.lux == null || request.resource.data.ext.lux is number)))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ack'])
               || (request.resource.data.ack.keys().hasOnly(['id', 'ok', 'reason'])
                   && request.resource.data.ack.id is string
