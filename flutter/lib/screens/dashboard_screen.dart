@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import '../home/device_reason.dart';
 import '../models/farm_state.dart';
 import '../models/output_device.dart';
 import '../services/farm_health_engine.dart';
@@ -415,8 +416,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         content: Text(
           ok
               ? widget.controller.status
-              : widget.store.lastCommandError ??
-                    context.l10n.text('คำสั่งไม่สำเร็จ', 'Command failed'),
+              : commandErrorOr(widget.store.lastCommandError, context.l10n.text('คำสั่งไม่สำเร็จ', 'Command failed'), thai: context.l10n.isThai),
         ),
       ),
     );

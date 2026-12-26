@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import 'device_reason.dart';
 import '../models/output_device.dart';
 import '../stores/device_store.dart';
 
@@ -178,8 +179,11 @@ class _AddDeviceSheetState extends State<AddDeviceSheet> {
     }
     setState(() {
       _saving = false;
-      _error = widget.store.lastCommandError ??
-          _t('เพิ่มไม่สำเร็จ ตรวจว่ากล่องออนไลน์แล้วลองอีกครั้ง', 'Could not add. Check the box is online and try again.');
+      _error = commandErrorOr(
+        widget.store.lastCommandError,
+        _t('เพิ่มไม่สำเร็จ ตรวจว่ากล่องออนไลน์แล้วลองอีกครั้ง', 'Could not add. Check the box is online and try again.'),
+        thai: context.l10n.isThai,
+      );
     });
   }
 

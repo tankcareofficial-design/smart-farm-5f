@@ -144,6 +144,9 @@ class _Notifier implements PhoneNotifier {
   Future<void> show(FarmAlert alert) async {}
 }
 
+/// true = จอแคบ 340 dp ตัวอักษรใหญ่ 130% (แบบที่ผู้สูงอายุตั้งไว้)
+bool _big = false;
+
 Future<void> _loadFonts() async {
   final dir = Platform.environment['THAI_FONT_DIR'] ?? '/usr/share/fonts/opentype/tlwg';
   final roboto = FontLoader('Roboto');
@@ -166,7 +169,7 @@ void main() {
   setUpAll(_loadFonts);
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{'output_devices_v2_live': '[]'}));
 
-  Widget app(Widget home, {bool dark = false, FakeAuth? auth}) => AuthScope(
+  Widget app(Widget home, {bool dark = false, double width = 390, double text = 1, FakeAuth? auth}) => AuthScope(
         auth: auth ?? FakeAuth(signedIn: true),
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -181,15 +184,16 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: MediaQuery(data: const MediaQueryData(disableAnimations: true, size: Size(390, 844)), child: home),
+          home: MediaQuery(data: MediaQueryData(disableAnimations: true, size: Size(width, 844), textScaler: TextScaler.linear(text)), child: home),
         ),
       );
 
   Future<void> shot(WidgetTester t, String name, Widget page, {double height = 844, bool dark = false, Future<void> Function()? act}) async {
     t.view.devicePixelRatio = 2;
-    t.view.physicalSize = Size(390 * 2, height * 2);
+    final width = _big ? 340.0 : 390.0;
+    t.view.physicalSize = Size(width * 2, height * 2);
     addTearDown(t.view.reset);
-    await t.pumpWidget(app(page, dark: dark));
+    await t.pumpWidget(app(page, dark: dark, width: width, text: _big ? 1.3 : 1));
     for (var i = 0; i < 8; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       await t.pump(const Duration(milliseconds: 200));
@@ -226,9 +230,10 @@ void main() {
     return (c, d, ai, sensors);
   }
 
-  for (final dark in <bool>[false, true]) {
-    final s = dark ? '_dark' : '';
+  for (final s in <String>['', '_dark', '_big']) {
+    final dark = s == '_dark';
     testWidgets('home$s', (t) async {
+      _big = s == '_big';
       final (c, d, ai, sensors) = await connect(t);
       await shot(
         t,
@@ -242,6 +247,7 @@ void main() {
       c.dispose();
     });
     testWidgets('devices$s', (t) async {
+      _big = s == '_big';
       final (c, d, ai, sensors) = await connect(t);
       final page = AppBackground(child: DevicesTab(store: d, sensorStore: sensors, controller: c, ai: ai));
       await shot(t, '2_devices$s', page, dark: dark);
@@ -252,14 +258,17 @@ void main() {
       c.dispose();
     });
     testWidgets('settings$s', (t) async {
+      _big = s == '_big';
       final (c, d, _, sensors) = await connect(t);
       await shot(t, '4_settings$s', AppBackground(child: SettingsScreen(store: SettingsStore(), controller: c, asTab: true, devices: d, sensors: sensors)), height: 1500, dark: dark);
       c.dispose();
     });
     testWidgets('alerts$s', (t) async {
+      _big = s == '_big';
       await shot(t, '5_alerts$s', NotificationSettingsPage(store: SettingsStore(), notifier: _Notifier(), storage: _Storage()), height: 1050, dark: dark);
     });
     testWidgets('updates$s', (t) async {
+      _big = s == '_big';
       await shot(
         t,
         '6_updates$s',
@@ -278,11 +287,13 @@ void main() {
       );
     });
     testWidgets('graphs$s', (t) async {
+      _big = s == '_big';
       final (c, d, ai, _) = await connect(t);
       await shot(t, '7_graphs$s', AppBackground(child: GraphsScreen(controller: c, ai: ai, store: d)), height: 1200, dark: dark);
       c.dispose();
     });
     testWidgets('farms$s', (t) async {
+      _big = s == '_big';
       final cloud = FakeCloud();
       await shot(t, '8_farms$s', HomeScreen(settingsStore: SettingsStore(), cloud: cloud, clock: () => DateTime(2026, 12, 26, 9, 41)), dark: dark, act: () async {
         cloud.ctrl.add(<CloudDevice>[

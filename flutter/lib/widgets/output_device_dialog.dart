@@ -2,6 +2,7 @@ import '../core/ui/app_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../core/localization/app_localizations.dart';
+import '../home/device_reason.dart';
 import '../models/output_device.dart';
 import '../models/sensor_config.dart';
 import '../models/sensor_model.dart';
@@ -309,8 +310,7 @@ class _OutputDeviceDialogState extends State<OutputDeviceDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              widget.store.lastCommandError ??
-                  context.l10n.text('บันทึกไม่สำเร็จ กรุณาลองใหม่', 'Save failed. Please retry.'),
+              commandErrorOr(widget.store.lastCommandError, context.l10n.text('บันทึกไม่สำเร็จ กรุณาลองใหม่', 'Save failed. Please retry.'), thai: context.l10n.isThai),
             ),
           ),
         );

@@ -91,3 +91,7 @@ String commandErrorText(String raw, {required bool thai}) {
   }
   return raw.isEmpty ? t('สั่งงานไม่สำเร็จ ลองอีกครั้ง', 'Command failed. Try again.') : raw;
 }
+
+/// ข้อความผิดพลาดที่คนทั่วไปอ่านรู้เรื่อง ถ้ากล่องไม่ได้บอกเหตุผลใช้ [fallback]
+String commandErrorOr(String? raw, String fallback, {required bool thai}) =>
+    raw == null || raw.isEmpty ? fallback : commandErrorText(raw, thai: thai);

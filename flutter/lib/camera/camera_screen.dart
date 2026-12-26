@@ -32,7 +32,7 @@ class CameraScreen extends StatelessWidget {
                   Container(
                     width: 72,
                     height: 72,
-                    decoration: BoxDecoration(color: const Color(0xFFE8EEEA), borderRadius: BorderRadius.circular(24)),
+                    decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF22342B) : const Color(0xFFE8EEEA), borderRadius: BorderRadius.circular(24)),
                     child: Icon(AppIcons.video, size: 36, color: theme.colorScheme.primary),
                   ),
                   const SizedBox(height: 12),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
+import '../home/device_reason.dart';
 import '../home/add_device_sheet.dart';
 
 import '../models/output_device.dart';
@@ -112,8 +113,7 @@ class DevicesScreen extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            store.lastCommandError ??
-                context.l10n.text('ลบอุปกรณ์ไม่สำเร็จ', 'Unable to delete device'),
+            commandErrorOr(store.lastCommandError, context.l10n.text('ลบอุปกรณ์ไม่สำเร็จ', 'Unable to delete device'), thai: context.l10n.isThai),
           ),
         ),
       );
@@ -160,7 +160,7 @@ class DevicesScreen extends StatelessWidget {
                           store.lastCommandError != null)
                         _ControllerStatusBanner(
                           connected: store.controllerConnected,
-                          message: store.lastCommandError,
+                          message: store.lastCommandError == null ? null : commandErrorText(store.lastCommandError!, thai: context.l10n.isThai),
                           onDismiss: store.lastCommandError == null
                               ? null
                               : store.clearCommandError,
@@ -178,7 +178,7 @@ class DevicesScreen extends StatelessWidget {
                           store.lastCommandError != null)
                         _ControllerStatusBanner(
                           connected: store.controllerConnected,
-                          message: store.lastCommandError,
+                          message: store.lastCommandError == null ? null : commandErrorText(store.lastCommandError!, thai: context.l10n.isThai),
                           onDismiss: store.lastCommandError == null
                               ? null
                               : store.clearCommandError,
@@ -206,11 +206,7 @@ class DevicesScreen extends StatelessWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      store.lastCommandError ??
-                                          context.l10n.text(
-                                            'สั่งอุปกรณ์ไม่สำเร็จ',
-                                            'Device command failed',
-                                          ),
+                                      commandErrorOr(store.lastCommandError, context.l10n.text('สั่งอุปกรณ์ไม่สำเร็จ', 'Device command failed'), thai: context.l10n.isThai),
                                     ),
                                   ),
                                 );
