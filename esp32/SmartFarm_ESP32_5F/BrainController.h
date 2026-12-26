@@ -18,5 +18,6 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
             EventLog &events, bool emergency, uint32_t scheduleMask, int mistChannel, int rainProb);
 void writeJson(JsonObject out);
 bool applyPlot(JsonObjectConst in, String &error);
+uint32_t configuredMask();  // ช่องที่ AI ดูแลจริง (โหมดสั่งปั๊ม)
 bool drives(uint8_t channel);  // AI เป็นคนเปิดช่องนี้อยู่
 }  // namespace BrainController

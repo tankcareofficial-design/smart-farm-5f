@@ -196,10 +196,11 @@ String signIn(const Creds &c) {
 
 // 0 = สำเร็จ, 1 = ต้องล็อกอินใหม่, 2 = ล้มเหลวอื่น
 int commit(const Creds &c, const String &token, const CloudSnapshot &s, const CloudAck &ack) {
-  static char body[1280];
-  const size_t n = cloudpayload::buildCommitBody(body, sizeof(body), c.proj.c_str(),
+  static char body[1536];
+  static bool extAllowed = true;  // กฎ Firestore รุ่นเก่าไม่รู้จัก ext -> ส่งแบบเดิมจนกว่าจะรีสตาร์ต
+  size_t n = cloudpayload::buildCommitBody(body, sizeof(body), c.proj.c_str(),
                                                  g_deviceId.c_str(), s, FW_VERSION, FW_BUILD,
-                                                 &ack);
+                                                 &ack, extAllowed);
   if (n == 0) {
     setError("payload_invalid");
     return 2;
@@ -207,7 +208,13 @@ int commit(const Creds &c, const String &token, const CloudSnapshot &s, const Cl
   const String url = String("https://firestore.googleapis.com/v1/projects/") + c.proj +
                      "/databases/(default)/documents:commit";
   String resp;
-  const int code = fsRequest(true, url, token, (const uint8_t *)body, n, resp);
+  int code = fsRequest(true, url, token, (const uint8_t *)body, n, resp);
+  if (code == 403 && extAllowed) {
+    n = cloudpayload::buildCommitBody(body, sizeof(body), c.proj.c_str(), g_deviceId.c_str(), s,
+                                      FW_VERSION, FW_BUILD, &ack, false);
+    code = fsRequest(true, url, token, (const uint8_t *)body, n, resp);
+    if (code == 200) extAllowed = false;
+  }
   if (code == 200) return 0;
   if (code == 401) return 1;
   char msg[40];

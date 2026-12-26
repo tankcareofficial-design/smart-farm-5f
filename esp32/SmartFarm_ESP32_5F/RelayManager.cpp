@@ -1,4 +1,5 @@
 #include "RelayManager.h"
+#include "RobustLogic.h"
 
 namespace {
 constexpr char RELAY_STATE_MASK_KEY[] = "relayMask";
@@ -40,16 +41,13 @@ void RelayManager::begin(Preferences &preferences) {
 
 bool RelayManager::set(size_t channel, bool on) {
   if (channel >= RELAY_COUNT) return false;
-  if (_relays[channel].on == on) {
-    applyHardware(channel);
-    return true;
-  }
   _relays[channel].on = on;
   applyHardware(channel);
+  if (on) _manualMask |= (1UL << channel);
+  else _manualMask &= ~(1UL << channel);
   persistState();
   return true;
 }
-
 
 bool RelayManager::setTransient(size_t channel, bool on, bool *changed) {
   if (changed) *changed = false;
@@ -61,23 +59,22 @@ bool RelayManager::setTransient(size_t channel, bool on, bool *changed) {
   return true;
 }
 
-void RelayManager::restorePersistedManualState(uint32_t excludedChannelsMask) {
+uint32_t RelayManager::restorePersistedManualState(uint32_t excludedChannelsMask) {
+  const uint32_t restore =
+      _hasPersistedState ? robust::restorableMask(_persistedMask, excludedChannelsMask) : 0;
+  _manualMask = restore;
   for (size_t channel = 0; channel < RELAY_COUNT; ++channel) {
-    const bool excluded = (excludedChannelsMask & (1UL << channel)) != 0;
-    const bool restoreOn = _hasPersistedState && !excluded &&
-                           ((_persistedMask & (1UL << channel)) != 0);
-    _relays[channel].on = restoreOn;
+    _relays[channel].on = (restore & (1UL << channel)) != 0;
     applyHardware(channel);
   }
-
-  // Remove stale automation output bits from storage. Future transient
-  // schedule/sensor changes do not update the persisted manual mask.
+  // ล้างบิตเก่าของช่องที่ระบบอัตโนมัติดูแล
   persistState();
+  return restore;
 }
 
 void RelayManager::clearPersistedChannel(size_t channel) {
   if (channel >= RELAY_COUNT) return;
-  _persistedMask &= ~(1UL << channel);
+  _manualMask &= ~(1UL << channel);
   persistState();
 }
 
@@ -124,7 +121,7 @@ uint32_t RelayManager::currentMask() const {
 
 void RelayManager::persistState() {
   if (!_preferences || !RESTORE_RELAY_STATE_AFTER_POWER_LOSS) return;
-  const uint32_t mask = currentMask();
+  const uint32_t mask = _manualMask;
   if (_hasPersistedState && mask == _persistedMask) return;
 
   // Write the mask first and validity marker last. A power loss between writes

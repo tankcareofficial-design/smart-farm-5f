@@ -1,15 +1,15 @@
 #pragma once
 #include <Arduino.h>
 
-static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-15";
+static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-16";
 // ความปลอดภัย: รหัสประจำกล่องสุ่มเองและจับคู่ด้วยปุ่ม BOOT (ดู Security.h) ไม่มีรหัสตายตัวในโค้ดแล้ว
 // เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้
-static constexpr uint32_t FW_BUILD = 11;
-// OTA ออนไลน์: ดึง manifest จาก Release ล่าสุดของ repo นี้เท่านั้น
+static constexpr uint32_t FW_BUILD = 16;
+// OTA ออนไลน์: ดึงจาก Firebase Hosting ของโปรเจกต์นี้เท่านั้น (ดู docs/UPDATE_HOSTING_TH.md)
 static constexpr char OTA_MANIFEST_URL[] =
-    "https://github.com/tankcareofficial-design/smart-farm-5f/releases/latest/download/firmware.json";
+    "https://ok-42fab.web.app/updates/firmware.json";
 static constexpr char OTA_URL_PREFIX[] =
-    "https://github.com/tankcareofficial-design/smart-farm-5f/releases/download/";
+    "https://ok-42fab.web.app/updates/";
 static constexpr uint16_t PROTOCOL_VERSION = 1;
 static constexpr char HARDWARE_PROFILE[] = "smart_farm_8ch_v1";
 static constexpr uint8_t ACCESSORY_SCHEMA_VERSION = 2;
@@ -75,5 +75,8 @@ static constexpr bool RESTORE_RELAY_STATE_AFTER_POWER_LOSS = true;
 
 static constexpr uint32_t SENSOR_EVENT_INTERVAL_MS = 3000;
 static constexpr uint32_t DEFAULT_MANUAL_OVERRIDE_SECONDS = 300;
+static constexpr uint32_t MAX_MANUAL_OVERRIDE_SECONDS = 43200;  // สั่งเปิดเองนานสุด 12 ชั่วโมง
+// กล่องค้างเกินเวลานี้ รีสตาร์ตเอง (ยาวกว่าการต่อ Wi-Fi 15 วิ และการเขียนแฟลชตอนอัปเดต)
+static constexpr uint32_t LOOP_WATCHDOG_MS = 60000;
 static constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 static constexpr uint32_t WIFI_RECONNECT_INTERVAL_MS = 15000;

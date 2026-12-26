@@ -112,7 +112,10 @@ void AutomationEngine::expireOverrides(Protocol *protocol) {
       const bool automationControlled =
           (_automationControlledMask & (1UL << channel)) != 0;
       bool relayChanged = false;
-      if (!automationControlled && _relayManager) {
+      // ช่องของระบบอัตโนมัติที่ไม่ได้กำลังทำงานตามแผน ต้องปิดด้วย ไม่งั้นค้างเปิดตลอด
+      const bool automationRunning =
+          (_automationRunningMask & (1UL << channel)) != 0;
+      if (_relayManager && !automationRunning) {
         const bool wasOn = _relayManager->get(channel);
         const bool applied = _relayManager->set(channel, false);
         relayChanged = applied && wasOn && !_relayManager->get(channel);
@@ -132,6 +135,30 @@ void AutomationEngine::expireOverrides(Protocol *protocol) {
   }
 }
 
+
+void AutomationEngine::adoptRestoredChannels(uint32_t mask, uint32_t seconds) {
+  for (size_t channel = 0; channel < RELAY_COUNT; channel++) {
+    if ((mask & (1UL << channel)) == 0) continue;
+    _overrides[channel].active = true;
+    _overrides[channel].forcedOn = true;
+    _overrides[channel].expiresAtMs = millis() + seconds * 1000UL;
+    if (_overrides[channel].expiresAtMs == 0) _overrides[channel].expiresAtMs = 1;
+  }
+}
+
+uint32_t AutomationEngine::overrideOnMask() {
+  uint32_t mask = 0;
+  for (size_t i = 0; i < RELAY_COUNT; i++)
+    if (_overrides[i].active && _overrides[i].forcedOn) mask |= (1UL << i);
+  return mask;
+}
+
+uint32_t AutomationEngine::overrideOffMask() {
+  uint32_t mask = 0;
+  for (size_t i = 0; i < RELAY_COUNT; i++)
+    if (_overrides[i].active && !_overrides[i].forcedOn) mask |= (1UL << i);
+  return mask;
+}
 
 void AutomationEngine::updateOverrides(Protocol &protocol) {
   expireOverrides(&protocol);
@@ -159,7 +186,10 @@ bool AutomationEngine::setManualRelay(size_t channel, bool on, uint32_t override
   ManualOverrideState &overrideState = _overrides[channel];
   overrideState.active = true;
   overrideState.forcedOn = on;
+  if (on && overrideSeconds == 0) overrideSeconds = DEFAULT_MANUAL_OVERRIDE_SECONDS;  // เปิดต้องมีเวลาปิดเสมอ
+  if (overrideSeconds > MAX_MANUAL_OVERRIDE_SECONDS) overrideSeconds = MAX_MANUAL_OVERRIDE_SECONDS;
   overrideState.expiresAtMs = overrideSeconds == 0 ? 0 : millis() + overrideSeconds * 1000UL;
+  if (overrideSeconds != 0 && overrideState.expiresAtMs == 0) overrideState.expiresAtMs = 1;
   protocol.sendRelayChanged(channel, on, "manual_override");
   protocol.sendManualOverrideChanged(channel, true, on, overrideState.expiresAtMs);
   _eventLog->add("manual_override", on ? "Manual relay ON" : "Manual relay OFF", "",
@@ -184,6 +214,10 @@ void AutomationEngine::writeOverridesJson(JsonArray array) {
     item["active"] = _overrides[channel].active;
     item["forcedOn"] = _overrides[channel].forcedOn;
     item["expiresAtMs"] = _overrides[channel].expiresAtMs;
+    item["remainingSeconds"] =
+        _overrides[channel].active && _overrides[channel].expiresAtMs != 0
+            ? static_cast<uint32_t>(_overrides[channel].expiresAtMs - millis()) / 1000UL
+            : 0;
   }
 }
 

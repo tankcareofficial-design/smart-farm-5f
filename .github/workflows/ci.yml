@@ -41,10 +41,17 @@ jobs:
           ./test_extra_logic
           g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_security_logic.cpp -o test_security_logic
           ./test_security_logic
+          g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_robust_logic.cpp -o test_robust_logic
+          ./test_robust_logic
           g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_brain_logic.cpp -o test_brain_logic
           ./test_brain_logic
           g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_relay_events.cpp -o test_relay_events
           ./test_relay_events
+      - name: Engine simulation (real scheduler code, simulated clock/sensors)
+        working-directory: esp32/tests
+        run: |
+          git clone -q --depth 1 -b v7.4.3 https://github.com/bblanchon/ArduinoJson.git /tmp/aj
+          ./run_engine_sim.sh /tmp/aj/src
 
   flutter:
     name: Flutter analyze and test

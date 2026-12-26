@@ -59,7 +59,7 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
   in.temp = state.temperature();
   in.hum = state.hasHumidity() ? state.humidity() : NAN;
   const ClockSnapshot snap = clock.snapshot();
-  in.hour = (snap.available && snap.valid) ? snap.hour : -1;
+  in.hour = snap.valid ? snap.hour : -1;
   in.rainSoon = WeatherService::rainProb3h() >= 60;  // พยากรณ์ Open-Meteo (−1 = ไม่มี → ไม่ล็อก)
   in.emergency = emergency;
   in.manualOverride = automation.isManualOverrideActive(ch);

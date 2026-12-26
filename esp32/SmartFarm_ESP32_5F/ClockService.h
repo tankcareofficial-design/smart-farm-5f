@@ -6,6 +6,7 @@
 struct ClockSnapshot {
   bool available = false;
   bool valid = false;
+  bool fromNtp = false;  // เวลานี้มาจากอินเทอร์เน็ต ไม่ใช่ชิป DS3231
   bool lostPower = false;
   bool synchronized = false;
   uint16_t year = 0;
@@ -35,6 +36,8 @@ class ClockService {
   uint32_t _lastReadMs = 0;
   bool _ntpStarted = false;
   bool _rtcFixTried = false;
+  uint32_t _lastNtpCheckMs = 0;
+  void disciplineFromNtp();
   bool applyNtpFallback();
   static uint8_t bcdToDec(uint8_t value);
   static uint8_t decToBcd(uint8_t value);

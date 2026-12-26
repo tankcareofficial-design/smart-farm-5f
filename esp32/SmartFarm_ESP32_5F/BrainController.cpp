@@ -72,7 +72,7 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
   g_in.soilPct = ExtraSensors::soilPercent();
   g_in.temp = state.temperature();
   g_in.hum = state.hasHumidity() ? state.humidity() : NAN;
-  g_in.hour = (snap.available && snap.valid) ? snap.hour : -1;
+  g_in.hour = snap.valid ? snap.hour : -1;
   g_in.rainProb = rainProb;
   g_in.emergency = emergency;
   for (uint8_t i = 0; i < N; i++) {
@@ -177,8 +177,15 @@ bool applyPlot(JsonObjectConst in, String &error) {
     if (j != i && g_cfg[j].enabled && c.enabled && g_cfg[j].channel == c.channel) { error = "channel_in_use"; return false; }
   }
   g_cfg[i] = c;
+  g_logic[i].userChanged();
   save((uint8_t)i);
   return true;
+}
+
+uint32_t configuredMask() {
+  uint32_t mask = 0;
+  for (uint8_t i = 0; i < N; i++) if (g_cfg[i].enabled && g_cfg[i].act) mask |= 1UL << g_cfg[i].channel;
+  return mask;
 }
 
 bool drives(uint8_t channel) {

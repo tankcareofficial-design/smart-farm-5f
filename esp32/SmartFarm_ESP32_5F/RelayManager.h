@@ -16,7 +16,8 @@ class RelayManager {
   // Returns true when the channel is valid and the requested state is applied.
   // Optional changed reports whether GPIO state actually changed.
   bool setTransient(size_t channel, bool on, bool *changed = nullptr);
-  void restorePersistedManualState(uint32_t excludedChannelsMask);
+  // คืนสถานะช่องที่ผู้ใช้สั่งเปิดไว้ก่อนไฟดับ คืน mask ของช่องที่เปิดกลับ
+  uint32_t restorePersistedManualState(uint32_t excludedChannelsMask);
   void clearPersistedChannel(size_t channel);
   bool toggle(size_t channel);
   bool get(size_t channel) const;
@@ -27,6 +28,7 @@ class RelayManager {
   RelayState _relays[RELAY_COUNT];
   Preferences *_preferences = nullptr;
   uint32_t _persistedMask = 0;
+  uint32_t _manualMask = 0;  // ช่องที่เปิดด้วยคำสั่งผู้ใช้ (ไม่รวมตาราง/AI/พ่นหมอก)
   bool _hasPersistedState = false;
 
   void applyHardware(size_t channel);

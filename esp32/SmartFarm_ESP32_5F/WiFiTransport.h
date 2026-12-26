@@ -41,6 +41,8 @@ class WiFiTransport {
   SystemHealthManager *_systemHealthManager = nullptr;
   bool _emergencyLatched = false;
   uint32_t _lastStationRetryMs = 0;
+  uint8_t _stationAttempts = 0;
+  bool _stationWasUp = false;
 
   void configureRoutes();
   void restoreStationConnection();

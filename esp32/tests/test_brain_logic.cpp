@@ -53,6 +53,13 @@ int main() {
   { Logic l; Config c = on(false); c.crop = 4; c.flowLpm = 0.5f; Decision d = l.step(c, base(10), 0); CHECK(d.minutes == 20.0f); }
   // changed เฉพาะตอนเปลี่ยน
   { Logic l; CHECK(l.step(on(false), base(80), 0).changed); CHECK(!l.step(on(false), base(80), 1).changed); }
+  // รด 3 รอบแล้วดินไม่ชื้นขึ้น -> หยุดให้คนตรวจปั๊ม; พัก 6 ชม. แล้วลองใหม่ได้
+  { Logic l; Config c = on(true); uint32_t t = 0; int waters = 0; Decision d;
+    for (; t < 4 * 3600; t += 5) { d = l.step(c, base(40), t); if (d.changed && d.action == Action::Watering) waters++; }
+    CHECK(waters == 3); CHECK(d.action == Action::CheckPump && !d.relayOn);
+    for (; t < 9 * 3600; t += 5) { d = l.step(c, base(40), t); if (d.changed && d.action == Action::Watering) waters++; }
+    CHECK(waters == 4);
+    l.userChanged(); d = l.step(c, base(40), t); CHECK(d.action != Action::CheckPump); }
   if (fails == 0) printf("test_brain_logic PASS\n");
   return fails ? 1 : 0;
 }

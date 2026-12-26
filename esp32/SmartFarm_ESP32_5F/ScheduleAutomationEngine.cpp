@@ -1,5 +1,6 @@
 #include "ScheduleAutomationEngine.h"
 #include <math.h>
+#include "ExtraSensors.h"
 
 void ScheduleAutomationEngine::begin(Preferences &p, ClockService &c, RelayManager &r, EventLog &e, StateManager &s) {
   _prefs=&p; _clock=&c; _relays=&r; _events=&e; _state=&s; load();
@@ -23,6 +24,40 @@ uint32_t ScheduleAutomationEngine::controlledRelayMask() const {
     }
   }
   return mask | _quarantinedRelayMask;
+}
+
+uint32_t ScheduleAutomationEngine::runningRelayMask() const {
+  uint32_t mask = 0;
+  for (size_t i = 0; i < _count; ++i)
+    if (_rules[i].offAtMs != 0 && _rules[i].relayChannel < 32) mask |= (1UL << _rules[i].relayChannel);
+  return mask;
+}
+
+bool ScheduleAutomationEngine::usesSoil(const ScheduleRule &r) {
+  for (uint8_t i = 0; i < r.conditionCount; ++i)
+    if (r.conditions[i].metric == "soil_moisture" && r.conditions[i].op.startsWith("<")) return true;
+  return false;
+}
+
+float ScheduleAutomationEngine::metricValue(const String &metric, bool &supported) const {
+  supported = true;
+  if (metric == "soil_moisture") return _state ? _state->soilMoisture() : NAN;
+  if (metric == "temperature") return _state ? _state->temperature() : NAN;
+  if (metric == "humidity") return (_state && _state->hasHumidity()) ? _state->humidity() : NAN;
+  if (metric == "water_level") return ExtraSensors::waterPercent();
+  if (metric == "light") return ExtraSensors::lux();
+  if (metric == "voltage") return ExtraSensors::busVolts();
+  supported = false;
+  return NAN;
+}
+
+// ตั้งรีเลย์ให้ตรงกับแผนที่กำลังทำงาน (หลังคำสั่งมือหมดเวลา)
+void ScheduleAutomationEngine::reconcileRunning() {
+  for (size_t i = 0; i < _count; ++i) {
+    const ScheduleRule &r = _rules[i];
+    if (r.offAtMs == 0 || (_overrideOffMask & (1UL << r.relayChannel))) continue;
+    if (!_relays->get(r.relayChannel)) _relays->setTransient(r.relayChannel, true);
+  }
 }
 
 bool ScheduleAutomationEngine::scheduleAllowsNow(const ScheduleRule &r,
@@ -93,11 +128,9 @@ bool ScheduleAutomationEngine::relayBusyByHigherPriority(const ScheduleRule&cand
 }
 
 bool ScheduleAutomationEngine::evaluateCondition(const RuleCondition&c,String&reason)const{
-  float actual=NAN;
-  if(c.metric=="soil_moisture") actual=_state?_state->soilMoisture():NAN;
-  else if(c.metric=="temperature") actual=_state?_state->temperature():NAN;
-  else if(c.metric=="humidity") actual=(_state&&_state->hasHumidity())?_state->humidity():NAN;
-  else {reason="unsupported_condition:"+c.metric;return false;}
+  bool supported=false;
+  const float actual=metricValue(c.metric,supported);
+  if(!supported){reason="unsupported_condition:"+c.metric;return false;}
   if(isnan(actual)){reason="sensor_unavailable:"+c.metric;return false;}
   bool ok=false;
   if(c.op=="<")ok=actual<c.value;else if(c.op=="<=")ok=actual<=c.value;else if(c.op==">")ok=actual>c.value;else if(c.op==">=")ok=actual>=c.value;else if(c.op=="between")ok=actual>=c.value&&actual<=c.valueHigh;else if(c.op=="outside")ok=actual<c.value||actual>c.valueHigh;
@@ -106,10 +139,8 @@ bool ScheduleAutomationEngine::evaluateCondition(const RuleCondition&c,String&re
 
 bool ScheduleAutomationEngine::stopThresholdReached(const RuleCondition&c)const{
   if(isnan(c.valueHigh))return false;
-  float actual=NAN;
-  if(c.metric=="soil_moisture")actual=_state?_state->soilMoisture():NAN;
-  else if(c.metric=="temperature")actual=_state?_state->temperature():NAN;
-  else if(c.metric=="humidity")actual=(_state&&_state->hasHumidity())?_state->humidity():NAN;
+  bool supported=false;
+  const float actual=metricValue(c.metric,supported);
   if(isnan(actual))return false;
   if(c.op=="<"||c.op=="<=")return actual>=c.valueHigh;
   if(c.op==">"||c.op==">=")return actual<=c.valueHigh;
@@ -126,6 +157,12 @@ DecisionResult ScheduleAutomationEngine::decide(const ScheduleRule&r,bool emerge
   const uint32_t nowEpoch=clockReady?_clock->epochLocal():0;
   if(r.forceOverride&&(r.overrideUntilEpoch==0||!clockReady||nowEpoch<r.overrideUntilEpoch)){
     d.allowed=true;d.state=DeviceRuntimeState::OVERRIDE;d.primaryReason="manual_override";return d;
+  }
+
+  if(!r.requestedOn){
+    if(r.userPaused&&!robust::elapsed(r.userPausedAtMs,millis(),robust::USER_PAUSE_MS)){d.state=DeviceRuntimeState::WAITING;add("paused_by_user");return d;}
+    if(r.soilGuard.isLocked()){d.state=DeviceRuntimeState::BLOCKED;add("soil_not_rising");return d;}
+    if(_overrideOffMask&(1UL<<r.relayChannel)){d.state=DeviceRuntimeState::WAITING;add("manual_off_active");return d;}
   }
 
   // Clock is required only by an enabled schedule. Manual and sensor-only
@@ -146,7 +183,8 @@ DecisionResult ScheduleAutomationEngine::decide(const ScheduleRule&r,bool emerge
   // run is used so clock-independent devices do not become permanently blocked.
   if(r.cooldownSeconds>0&&r.offAtMs==0){
     bool cooling=false;
-    if(clockReady&&r.lastExecutionEpoch&&nowEpoch>=r.lastExecutionEpoch) cooling=(nowEpoch-r.lastExecutionEpoch)<r.cooldownSeconds;
+    if(r.hasEnded) cooling=!robust::elapsed(r.lastEndMs,millis(),r.cooldownSeconds*1000UL);
+    else if(clockReady&&r.lastExecutionEpoch&&nowEpoch>=r.lastExecutionEpoch) cooling=(nowEpoch-r.lastExecutionEpoch)<r.cooldownSeconds;
     else if(!clockReady&&r.startedAtMs) cooling=(millis()-r.startedAtMs)<r.cooldownSeconds*1000UL;
     if(cooling)add("cooldown_active");
   }
@@ -172,11 +210,26 @@ bool ScheduleAutomationEngine::execute(ScheduleRule&r,bool emergency,String&erro
     }
   }
   if(runtimeSeconds==0){error="outside_time_condition";r.runtimeState=DeviceRuntimeState::WAITING;_relays->setTransient(r.relayChannel,false);return false;}
-  r.startedAtMs=millis();r.offAtMs=r.startedAtMs+runtimeSeconds*1000UL;r.lastExecutionEpoch=(_clock&&_clock->snapshot().valid)?_clock->epochLocal():0;r.runtimeState=d.state;r.activeReason=d.primaryReason;r.waitingReason="";r.lastResult=testRun?"test_started":"started";
+  r.startedAtMs=millis();r.offAtMs=r.startedAtMs+runtimeSeconds*1000UL;if(r.offAtMs==0)r.offAtMs=1;r.sensorLostAtMs=0;r.userPaused=false;if(usesSoil(r)&&_state)r.soilGuard.onStart(_state->soilMoisture());r.lastExecutionEpoch=(_clock&&_clock->snapshot().valid)?_clock->epochLocal():0;r.runtimeState=d.state;r.activeReason=d.primaryReason;r.waitingReason="";r.lastResult=testRun?"test_started":"started";
   _events->add(testRun?"automation_test":"automation",r.lastResult,r.deviceId,r.relayChannel);return true;
 }
 
-void ScheduleAutomationEngine::stopRule(ScheduleRule&r,const char*reason){_relays->setTransient(r.relayChannel,false);r.offAtMs=0;r.startedAtMs=0;r.requestedOn=false;r.forceOverride=false;r.runtimeState=DeviceRuntimeState::OFF;r.activeReason="";r.lastResult=reason;_events->add("automation",reason,r.deviceId,r.relayChannel);}
+void ScheduleAutomationEngine::stopRule(ScheduleRule&r,const char*reason,bool byUser){
+  // ผู้ใช้สั่งเปิดช่องนี้เองอยู่: ปล่อยให้คำสั่งมือปิดเองเมื่อหมดเวลา (ยกเว้นผู้ใช้เป็นคนกดปิด/ฉุกเฉิน)
+  const bool keepForUser=!byUser&&(_overrideOnMask&(1UL<<r.relayChannel))&&strcmp(reason,"stopped_emergency")!=0;
+  if(!keepForUser)_relays->setTransient(r.relayChannel,false);
+  if(r.offAtMs){
+    r.hasEnded=true;r.lastEndMs=millis();
+    if(!byUser&&usesSoil(r)&&_state){
+      r.soilGuard.onEnd(_state->soilMoisture(),millis());
+      if(r.soilGuard.isLocked())_events->add("safety","Soil not rising after repeated watering; paused 1 h",r.deviceId,r.relayChannel);
+    }
+    // แผน "ช่วงเวลา + เซ็นเซอร์": ในช่วงเวลาเดียวกันทำซ้ำได้เมื่อเงื่อนไขกลับมาจริง
+    if(!byUser&&r.conditionCount>0)r.lastExecutionKey="";
+  }
+  if(byUser){r.userPaused=r.conditionCount>0;r.userPausedAtMs=millis();r.soilGuard.reset();}
+  r.sensorLostAtMs=0;
+  r.offAtMs=0;r.startedAtMs=0;r.requestedOn=false;r.forceOverride=false;r.runtimeState=DeviceRuntimeState::OFF;r.activeReason="";r.lastResult=reason;_events->add("automation",reason,r.deviceId,r.relayChannel);}
 
 void ScheduleAutomationEngine::update(bool emergency){
   if(!_relays)return;
@@ -184,6 +237,8 @@ void ScheduleAutomationEngine::update(bool emergency){
   const bool clockReady=_clock&&_clock->snapshot().valid;
   const auto snap=clockReady?_clock->snapshot():ClockSnapshot{};
   const uint32_t nowEpoch=clockReady?_clock->epochLocal():0;
+  const bool evalStart=robust::elapsed(_lastEvalMs,millis(),500);  // เช็กเงื่อนไขเริ่มงานวินาทีละ 2 ครั้งพอ
+  if(evalStart)_lastEvalMs=millis();
 
   for(size_t i=0;i<_count;i++){
     auto&r=_rules[i];
@@ -208,14 +263,22 @@ void ScheduleAutomationEngine::update(bool emergency){
       if(emergency){stopRule(r,"stopped_emergency");continue;}
       bool thresholdStop=false;
       for(uint8_t n=0;n<r.conditionCount;n++)if(stopThresholdReached(r.conditions[n])){thresholdStop=true;break;}
-      if(thresholdStop){stopRule(r,"sensor_stop_threshold_reached");_revision++;save();continue;}
-      if((int32_t)(millis()-r.offAtMs)>=0||millis()-r.startedAtMs>=r.maxRuntimeSeconds*1000UL){stopRule(r,"completed");_revision++;save();}
+      if(thresholdStop){r.soilGuard.reset();stopRule(r,"sensor_stop_threshold_reached");_revision++;if(persistRuns(r))save();continue;}
+      // เซ็นเซอร์ที่ใช้ตัดสินใจหายไประหว่างทำงาน: ไม่ปล่อยให้เดินต่อแบบไม่รู้ค่า
+      bool lost=false;
+      if(!r.forceOverride)for(uint8_t n=0;n<r.conditionCount;n++){bool sup=false;if(isnan(metricValue(r.conditions[n].metric,sup)))lost=true;}
+      if(!lost)r.sensorLostAtMs=0;
+      else if(r.sensorLostAtMs==0)r.sensorLostAtMs=millis()?millis():1;
+      else if(robust::elapsed(r.sensorLostAtMs,millis(),robust::SENSOR_LOST_STOP_MS)){stopRule(r,"stopped_sensor_lost");_revision++;continue;}
+      if((int32_t)(millis()-r.offAtMs)>=0||millis()-r.startedAtMs>=r.maxRuntimeSeconds*1000UL){stopRule(r,"completed");_revision++;if(persistRuns(r))save();}
       continue;
     }
-    if(!r.enabled||emergency)continue;
+    if(!r.enabled||emergency||!evalStart)continue;
 
     const bool scheduled=r.scheduleEnabled&&clockReady&&scheduleAllowsNow(r,snap);
-    if(!scheduled&&!r.requestedOn)continue;
+    r.soilGuard.locked(millis());  // ปลดล็อกเมื่อครบเวลาพัก
+    const bool bySensor=sensorDriven(r);
+    if(!scheduled&&!r.requestedOn&&!bySensor)continue;
 
     String execution;
     if(scheduled){
@@ -226,14 +289,16 @@ void ScheduleAutomationEngine::update(bool emergency){
     if(execute(r,emergency,err)){
       if(scheduled)r.lastExecutionKey=execution;
       _revision++;
-      save();
+      if(persistRuns(r))save();
     }
   }
+  reconcileRunning();
 }
 
 bool ScheduleAutomationEngine::requestDevice(const String&deviceId,bool on,bool force,uint32_t seconds,bool emergency,DecisionResult&result){
   int i=findDevice(deviceId);if(i<0){result.state=DeviceRuntimeState::ERROR;result.primaryReason="device_not_found";return false;}auto&r=_rules[i];
-  if(!on){if(r.offAtMs)stopRule(r,"manual_stop");r.requestedOn=false;r.forceOverride=false;r.runtimeState=DeviceRuntimeState::OFF;r.waitingReason="";_revision++;save();result.allowed=true;result.state=DeviceRuntimeState::OFF;result.primaryReason="stopped";return true;}
+  if(!on){if(r.offAtMs)stopRule(r,"manual_stop",true);else if(r.conditionCount>0){r.userPaused=true;r.userPausedAtMs=millis();_relays->setTransient(r.relayChannel,false);}r.requestedOn=false;r.forceOverride=false;r.runtimeState=DeviceRuntimeState::OFF;r.waitingReason="";_revision++;save();result.allowed=true;result.state=DeviceRuntimeState::OFF;result.primaryReason="stopped";return true;}
+  r.userPaused=false;r.soilGuard.reset();
   r.requestedOn=true;r.forceOverride=force;r.overrideUntilEpoch=force&&seconds>0&&_clock&&_clock->snapshot().valid?_clock->epochLocal()+seconds:0;result=decide(r,emergency);r.runtimeState=result.state;r.waitingReason=result.allowed?"":result.primaryReason;
   if(result.allowed){String err;if(!execute(r,emergency,err)){result.allowed=false;result.primaryReason=err;}}
   _events->add(force?"override":"request",result.primaryReason,deviceId,r.relayChannel);_revision++;save();return true;
@@ -270,7 +335,18 @@ bool ScheduleAutomationEngine::upsertFromJson(JsonObjectConst j,String&error){
   if(j["deviceId"].is<const char*>()){c.deviceId=j["deviceId"].as<String>();}else if(c.deviceId.isEmpty()){c.deviceId=fallbackDeviceId;}
   JsonObjectConst safety=j["safety"];c.maxRuntimeSeconds=safety["maxRuntimeSeconds"]|c.durationSeconds;c.cooldownSeconds=safety["cooldownSeconds"]|300;
   if(c.scheduleEnabled&&c.useTimeWindow&&c.maxRuntimeSeconds<c.durationSeconds)c.maxRuntimeSeconds=c.durationSeconds;
-  if(!validate(c,error))return false;int idx=existing;if(idx<0){if(_count>=MAX_SCHEDULE_RULES){error="rule_limit";return false;}idx=_count++;}_rules[idx]=c;if(!_loading){_revision++;save();}return true;
+  if(!validate(c,error))return false;
+  // แก้ไขแผนระหว่างที่กำลังทำงาน: เปลี่ยนช่อง/ปิดใช้งาน/เปลี่ยนเป็นสั่งเอง ต้องปิดรีเลย์ช่องเดิมก่อน ไม่งั้นค้างเปิด
+  if(existing>=0&&_rules[existing].offAtMs){
+    const ScheduleRule &old=_rules[existing];
+    if(old.relayChannel!=c.relayChannel||!c.enabled||(c.controlMode=="manual"&&old.controlMode!="manual")){
+      stopRule(_rules[existing],"plan_changed");
+      c.offAtMs=0;c.startedAtMs=0;c.requestedOn=false;c.forceOverride=false;
+      c.runtimeState=DeviceRuntimeState::OFF;c.activeReason="";c.lastExecutionKey="";
+      c.hasEnded=false;c.lastExecutionEpoch=0;c.lastResult="plan_changed";
+    }
+  }
+  int idx=existing;if(idx<0){if(_count>=MAX_SCHEDULE_RULES){error="rule_limit";return false;}idx=_count++;}_rules[idx]=c;if(!_loading){_revision++;save();}return true;
 }
 
 int ScheduleAutomationEngine::relayChannelForDevice(const String &deviceId) const {
@@ -290,14 +366,33 @@ bool ScheduleAutomationEngine::test(const String&id,bool emergency,String&error)
 bool ScheduleAutomationEngine::nextRunIso(const ScheduleRule&r,char*buffer,size_t size)const{if(!_clock||!buffer||size<20||!r.enabled||!r.scheduleEnabled||!_clock->snapshot().valid)return false;int32_t best=-1;for(uint8_t d=1;d<=7;d++)if(r.dayMask&(1<<(d-1))){int32_t sec=_clock->secondsUntil(d,r.hour,r.minute);if(sec>=0&&(best<0||sec<best))best=sec;}if(best<0)return false;uint32_t target=_clock->epochLocal()+best,days=target/86400UL,rem=target%86400UL;uint16_t y=1970;while(true){uint16_t dy=((y%4==0&&y%100!=0)||y%400==0)?366:365;if(days<dy)break;days-=dy;y++;}uint8_t m=1;while(true){uint8_t dm=(m==2?(((y%4==0&&y%100!=0)||y%400==0)?29:28):(m==4||m==6||m==9||m==11?30:31));if(days<dm)break;days-=dm;m++;}snprintf(buffer,size,"%04u-%02u-%02uT%02u:%02u:%02u",y,m,(unsigned)(days+1),(unsigned)(rem/3600),(unsigned)((rem%3600)/60),(unsigned)(rem%60));return true;}
 
 void ScheduleAutomationEngine::writeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["id"]=r.id;o["name"]=r.name;o["deviceId"]=r.deviceId;o["deviceType"]=r.deviceType;o["controlMode"]=r.controlMode;o["enabled"]=r.enabled;o["priority"]=r.priority;o["conditionLogic"]=r.conditionLogic;JsonObject s=o["trigger"]["schedule"].to<JsonObject>();s["enabled"]=r.scheduleEnabled;s["hour"]=r.hour;s["minute"]=r.minute;s["endHour"]=r.endHour;s["endMinute"]=r.endMinute;s["mode"]=r.useTimeWindow?"window":"at";JsonArray ds=s["daysOfWeek"].to<JsonArray>();for(int d=1;d<=7;d++)if(r.dayMask&(1<<(d-1)))ds.add(d);JsonArray cs=o["conditions"].to<JsonArray>();for(uint8_t n=0;n<r.conditionCount;n++){const auto&c=r.conditions[n];JsonObject x=cs.add<JsonObject>();x["type"]=c.type;x["sensorId"]=c.sensorId;x["metric"]=c.metric;x["operator"]=c.op;x["value"]=c.value;if(!isnan(c.valueHigh))x["valueHigh"]=c.valueHigh;}JsonObject ac=o["actions"].to<JsonArray>().add<JsonObject>();ac["type"]="relay_pulse";ac["relayChannel"]=r.relayChannel;ac["durationSeconds"]=r.durationSeconds;JsonObject sf=o["safety"].to<JsonObject>();sf["maxRuntimeSeconds"]=r.maxRuntimeSeconds;sf["cooldownSeconds"]=r.cooldownSeconds;o["runtimeState"]=stateName(r.runtimeState);o["requestedOn"]=r.requestedOn;o["running"]=r.offAtMs!=0;o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["lastResult"]=r.lastResult;o["lastExecutionKey"]=r.lastExecutionKey;char next[24];if(nextRunIso(r,next,sizeof(next)))o["nextRunAt"]=next;else o["nextRunAt"]=nullptr;}}
-void ScheduleAutomationEngine::writeRuntimeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["deviceId"]=r.deviceId;o["ruleId"]=r.id;o["relayChannel"]=r.relayChannel;o["requestedState"]=r.requestedOn?"on":"off";o["actualRelayState"]=_relays&&_relays->get(r.relayChannel)?"on":"off";o["runtimeState"]=stateName(r.runtimeState);o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["remainingSeconds"]=r.offAtMs&&((int32_t)(r.offAtMs-millis())>0)?(r.offAtMs-millis())/1000UL:0;}}
-void ScheduleAutomationEngine::save(){if(!_prefs)return;JsonDocument d;JsonArray a=d.to<JsonArray>();writeJson(a);String out;serializeJson(d,out);_prefs->putString("scheduleRules",out);_prefs->putUInt("autoRevision",_revision);}
+void ScheduleAutomationEngine::writeRuntimeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["deviceId"]=r.deviceId;o["ruleId"]=r.id;o["relayChannel"]=r.relayChannel;o["requestedState"]=r.requestedOn?"on":"off";o["actualRelayState"]=_relays&&_relays->get(r.relayChannel)?"on":"off";o["runtimeState"]=stateName(r.runtimeState);o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["pausedSeconds"]=r.userPaused&&!robust::elapsed(r.userPausedAtMs,millis(),robust::USER_PAUSE_MS)?(robust::USER_PAUSE_MS-(uint32_t)(millis()-r.userPausedAtMs))/1000UL:0;o["lastResult"]=r.lastResult;o["remainingSeconds"]=r.offAtMs&&((int32_t)(r.offAtMs-millis())>0)?(r.offAtMs-millis())/1000UL:0;}}
+void ScheduleAutomationEngine::save(){if(!_prefs)return;JsonDocument d;JsonArray a=d.to<JsonArray>();writeJson(a);
+  // เก็บเฉพาะค่าตั้ง (ไม่เก็บสถานะที่คำนวณใหม่ได้) และใช้ blob: ข้อความ NVS จำกัด 4000 ไบต์ อุปกรณ์หลายตัวจะบันทึกไม่ลง
+  for(JsonObject o:a){o.remove("runtimeState");o.remove("requestedOn");o.remove("waitingReason");o.remove("activeReason");o.remove("lastResult");o.remove("nextRunAt");}
+  String out;serializeJson(d,out);
+  const size_t written=_prefs->putBytes("schedBlob",out.c_str(),out.length());
+  const bool ok=written==out.length();
+  if(ok){if(_prefs->isKey("scheduleRules"))_prefs->remove("scheduleRules");}
+  else if(_storageOk&&_events)_events->add("storage","Unable to save device plans (flash full)");
+  _storageOk=ok;
+  _prefs->putUInt("autoRevision",_revision);
+}
 void ScheduleAutomationEngine::load(){
   _count=0;
   _quarantinedRelayMask=0;
   if(!_prefs)return;
   _revision=_prefs->getUInt("autoRevision",1);
-  String raw=_prefs->getString("scheduleRules","");
+  String raw;
+  const size_t blobLen=_prefs->isKey("schedBlob")?_prefs->getBytesLength("schedBlob"):0;
+  if(blobLen>0&&blobLen<64000){
+    char *buf=static_cast<char*>(malloc(blobLen+1));
+    if(buf){
+      if(_prefs->getBytes("schedBlob",buf,blobLen)==blobLen){buf[blobLen]=0;raw=buf;}
+      free(buf);
+    }
+  }
+  if(raw.isEmpty())raw=_prefs->getString("scheduleRules","");  // รุ่นเก่า (ย้ายไป blob ตอนบันทึกครั้งถัดไป)
   if(raw.isEmpty())return;
   JsonDocument d;
   if(deserializeJson(d,raw))return;
@@ -318,6 +413,8 @@ void ScheduleAutomationEngine::load(){
       const int loaded=find(String(o["id"]|""));
       if(loaded>=0&&_rules[loaded].relayChannel<32){
         _quarantinedRelayMask&=~(1UL<<_rules[loaded].relayChannel);
+        // ไฟดับระหว่างทำงานในช่วงเวลา: ล้างรอบเดิม ให้ทำต่อจนจบช่วงเมื่อไฟกลับมา
+        if(_rules[loaded].useTimeWindow&&(o["running"]|false))_rules[loaded].lastExecutionKey="";
       }
     }else if(_events){
       _events->add("automation_quarantine",String("Invalid profile held safe: ")+e,

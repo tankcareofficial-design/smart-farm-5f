@@ -7,6 +7,7 @@
 //   ฝนน่าจะตก → รอ (ยกเว้นแห้งมาก), กลางคืน → รอ (ยกเว้นแห้งมาก), หลังรดพักให้น้ำซึม 30 นาที
 #include <math.h>
 #include <stdint.h>
+#include "RobustLogic.h"
 
 namespace brain {
 
@@ -64,6 +65,7 @@ enum class Action : uint8_t {
   HoldRain,   // ถึงจุดแล้วแต่ฝนน่าจะตก
   HoldNight,  // ถึงจุดแล้วแต่เป็นกลางคืน
   Soak,       // เพิ่งรด รอให้น้ำซึม
+  CheckPump,  // รดหลายรอบแล้วดินไม่ชื้นขึ้น: หยุดรอให้คนตรวจปั๊ม/เซ็นเซอร์
 };
 
 inline const char *actionText(Action a) {
@@ -79,6 +81,7 @@ inline const char *actionText(Action a) {
     case Action::HoldRain: return "hold_rain";
     case Action::HoldNight: return "hold_night";
     case Action::Soak: return "soak";
+    case Action::CheckPump: return "check_pump";
   }
   return "?";
 }
@@ -98,6 +101,8 @@ struct Decision {
 };
 
 static constexpr uint32_t SOAK_S = 1800;       // พักหลังรด 30 นาที
+static constexpr uint8_t NO_EFFECT_ROUNDS = 3;     // รดกี่รอบแล้วดินไม่ขึ้น 3% จึงหยุด
+static constexpr uint32_t NO_EFFECT_LOCK_MS = 6UL * 3600UL * 1000UL;
 static constexpr float SEVERE_EXTRA = 0.20f;   // แห้งเกินจุด +20% = แห้งมาก รดแม้ฝน/กลางคืน
 static constexpr int RAIN_HOLD_PCT = 60;
 static constexpr float MAX_MINUTES = 20.0f;
@@ -118,12 +123,15 @@ class Logic {
     return d;
   }
   bool watering() const { return _watering; }
+  void userChanged() { _guard.reset(); _judge = false; }  // ผู้ใช้แก้ค่า/แก้ปั๊มแล้ว ให้ลองใหม่ได้
   uint32_t lastWaterEndS() const { return _lastEnd; }
 
  private:
   bool _watering = false;
   uint32_t _wateringEnd = 0, _lastEnd = 0;
   bool _hasEnded = false;
+  bool _judge = false;  // รอวัดผลหลังน้ำซึม
+  robust::NoEffectGuard _guard{NO_EFFECT_ROUNDS, 3.0f, NO_EFFECT_LOCK_MS};
   Action _last = Action::Off;
 
   void stop(uint32_t nowS) {
@@ -170,13 +178,17 @@ class Logic {
     if (_hasEnded && nowS - _lastEnd < SOAK_S) {
       d.action = Action::Soak; d.remainS = SOAK_S - (nowS - _lastEnd); return d;
     }
-    if (dep < p) { d.action = Action::Ok; return d; }
+    if (_judge) { _judge = false; _guard.onEnd(in.soilPct, nowS * 1000UL); }
+    if (dep < p) { _guard.reset(); d.action = Action::Ok; return d; }
+    if (cfg.act && _guard.locked(nowS * 1000UL)) { d.action = Action::CheckPump; return d; }
     const bool severe = dep >= p + SEVERE_EXTRA;
     if (!severe && in.rainProb >= RAIN_HOLD_PCT) { d.action = Action::HoldRain; return d; }
     if (!severe && in.hour >= 0 && (in.hour >= 19 || in.hour < 5)) { d.action = Action::HoldNight; return d; }
     d.action = Action::Water;
     if (cfg.act) {
       _watering = true;
+      _judge = true;
+      _guard.onStart(in.soilPct);
       _wateringEnd = nowS + (uint32_t)(mins * 60.0f + 0.5f);
       d.action = Action::Watering;
       d.relayOn = true;

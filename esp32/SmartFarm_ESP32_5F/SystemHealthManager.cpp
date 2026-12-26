@@ -1,5 +1,19 @@
 #include "SystemHealthManager.h"
 #include <math.h>
+#include <esp_system.h>
+
+static const char *resetReasonText() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power_on";
+    case ESP_RST_SW: return "restart";
+    case ESP_RST_BROWNOUT: return "low_voltage";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "watchdog";
+    default: return "other";
+  }
+}
 
 void SystemHealthManager::begin(ClockService &clock, StateManager &state,
                                 RelayManager &relays) {
@@ -67,6 +81,8 @@ void SystemHealthManager::update(bool emergencyLatched) {
 
 void SystemHealthManager::writeJson(JsonObject object) const {
   object["score"] = _snapshot.score;
+  object["resetReason"] = resetReasonText();
+  object["uptimeSec"] = millis() / 1000UL;
   object["ready"] = _snapshot.ready;
   object["status"] = _snapshot.status;
   object["clockReady"] = _snapshot.clockReady;

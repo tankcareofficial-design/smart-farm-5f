@@ -14,6 +14,8 @@
 #include <math.h>
 #include <Update.h>
 #include "OtaOnline.h"
+#include "RobustLogic.h"
+#include <esp_task_wdt.h>
 
 void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
                           StateManager &stateManager,
@@ -80,10 +82,11 @@ bool WiFiTransport::guard() {
 }
 
 void WiFiTransport::handlePair() {
-  if (!authorized() && !Security::pairWindowOpen()) {
+  if (!authorized() && !Security::pairWindowOpen() && !Security::neverPaired()) {
     sendError(403, "pair_required", "Press the BOOT button once on the box, then try again within 2 minutes.");
     return;
   }
+  Security::markPaired();
   JsonDocument response;
   response["ok"] = true;
   response["deviceId"] = _deviceId;
@@ -167,7 +170,11 @@ void WiFiTransport::restoreStationConnection() {
   const String ssid = _wifiPreferences.getString("ssid", "");
   const String password = _wifiPreferences.getString("password", "");
   if (ssid.isEmpty()) return;
-  connectStation(ssid, password, WIFI_CONNECT_TIMEOUT_MS);
+  // จำชื่อไว้เสมอ: ไฟดับทั้งบ้านเราเตอร์มักติดช้ากว่ากล่อง ต้องลองต่อใหม่ไปเรื่อยๆ จนกว่าจะได้
+  _stationSsid = ssid;
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(ssid.c_str(), password.c_str());
+  _lastStationRetryMs = millis();
 }
 
 bool WiFiTransport::connectStation(const String &ssid, const String &password,
@@ -177,8 +184,8 @@ bool WiFiTransport::connectStation(const String &ssid, const String &password,
   WiFi.begin(ssid.c_str(), password.c_str());
   const uint32_t startedAt = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - startedAt < timeoutMs) {
-    _server.handleClient();
-    delay(100);
+    esp_task_wdt_reset();
+    delay(100);  // ไม่เรียก handleClient ซ้อนในคำขอเดิม
   }
   if (WiFi.status() == WL_CONNECTED) {
     _stationSsid = ssid;
@@ -197,12 +204,23 @@ bool WiFiTransport::connectStation(const String &ssid, const String &password,
 }
 
 void WiFiTransport::maintainStationConnection() {
-  if (WiFi.status() == WL_CONNECTED || _stationSsid.isEmpty()) return;
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!_stationWasUp) Serial.printf("STA connected: IP=%s\n", WiFi.localIP().toString().c_str());
+    _stationWasUp = true;
+    _stationAttempts = 0;
+    return;
+  }
+  _stationWasUp = false;
+  if (_stationSsid.isEmpty() || WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
   const uint32_t now = millis();
-  if (now - _lastStationRetryMs < WIFI_RECONNECT_INTERVAL_MS) return;
+  if (!robust::elapsed(_lastStationRetryMs, now,
+                       robust::wifiRetryMs(_stationAttempts, WiFi.softAPgetStationNum() > 0))) return;
   _lastStationRetryMs = now;
+  if (_stationAttempts < 255) _stationAttempts++;
+  // ไม่รอผลที่นี่ (เดิมหยุดทั้งกล่อง 5 วินาทีทุกครั้งที่เน็ตหลุด)
   const String password = _wifiPreferences.getString("password", "");
-  connectStation(_stationSsid, password, 5000);
+  WiFi.disconnect(false, false);
+  WiFi.begin(_stationSsid.c_str(), password.c_str());
 }
 
 void WiFiTransport::handleDeviceInfo() {
@@ -553,7 +571,7 @@ void WiFiTransport::handleClock() {
   item["schemaVersion"] = CLOCK_SCHEMA_VERSION;
   item["available"] = clock.available;
   item["valid"] = clock.valid;
-  item["source"] = clock.available ? "ds3231" : "none";
+  item["source"] = clock.fromNtp ? "ntp" : clock.available ? "ds3231" : "none";
   item["quality"] = clock.quality;
   item["lostPower"] = clock.lostPower;
   item["synchronized"] = clock.synchronized;
@@ -668,13 +686,14 @@ void WiFiTransport::handleSnapshot() {
   capabilities["embeddedScheduleAndConditions"] = true;
   JsonObject clock = response["clock"].to<JsonObject>();
   const ClockSnapshot cs = _clockService->snapshot();
-  clock["available"] = cs.available; clock["valid"] = cs.valid; clock["source"] = cs.available ? "ds3231" : "none";
+  clock["available"] = cs.available; clock["valid"] = cs.valid; clock["source"] = cs.fromNtp ? "ntp" : cs.available ? "ds3231" : "none";
   clock["quality"] = cs.quality; clock["lostPower"] = cs.lostPower; clock["errorCode"] = cs.errorCode;
   char iso[24]; if (_clockService->rawDateTimeIso(iso, sizeof(iso))) clock["dateTimeLocal"] = iso; else clock["dateTimeLocal"] = nullptr;
   JsonObject metrics = response["metrics"].to<JsonObject>();
   if (isnan(_stateManager->soilMoisture())) metrics["soilMoisture"] = nullptr; else metrics["soilMoisture"] = _stateManager->soilMoisture();
   if (isnan(_stateManager->temperature())) metrics["temperature"] = nullptr; else metrics["temperature"] = _stateManager->temperature();
   if (!_stateManager->hasHumidity() || isnan(_stateManager->humidity())) metrics["humidity"] = nullptr; else metrics["humidity"] = _stateManager->humidity();
+  health["storageOk"] = _scheduleAutomationEngine->storageOk();
   JsonArray relays = response["relays"].to<JsonArray>(); _relayManager->writeJson(relays);
   JsonArray rules = response["rules"].to<JsonArray>(); _scheduleAutomationEngine->writeJson(rules);
   JsonArray runtime = response["runtime"].to<JsonArray>(); _scheduleAutomationEngine->writeRuntimeJson(runtime);
@@ -885,6 +904,7 @@ IPAddress WiFiTransport::accessPointIp() const { return WiFi.softAPIP(); }
 // หรือ "Default 4MB with spiffs" ขึ้นไป) ตอน flash ครั้งแรกผ่านสาย USB
 void WiFiTransport::handleOtaUpload() {
   HTTPUpload &upload = _server.upload();
+  esp_task_wdt_reset();
   if (upload.status == UPLOAD_FILE_START) {
     _otaFailed = false;
     _otaError = "";

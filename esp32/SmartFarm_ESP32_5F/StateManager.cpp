@@ -1,5 +1,6 @@
 #include "StateManager.h"
 #include "ExtraSensors.h"
+#include "RobustLogic.h"
 #include "Protocol.h"
 #include "AutomationEngine.h"
 #include <Wire.h>
@@ -55,7 +56,12 @@ void StateManager::readRealSensors() {
   if (ENABLE_SHT31) {
     float shtTemperature = NAN;
     float shtHumidity = NAN;
-    if (readSht31(shtTemperature, shtHumidity)) {
+    // อ่าน I2C พลาดชั่วครู่ (สายยาว/ไฟกระตุก) ไม่ให้ค่าหายวูบ: คงค่าเดิมไม่เกิน ~10 วินาที
+    static robust::HoldLast holdT(3), holdH(3);
+    if (!readSht31(shtTemperature, shtHumidity)) shtTemperature = shtHumidity = NAN;
+    shtTemperature = holdT.feed(shtTemperature);
+    shtHumidity = holdH.feed(shtHumidity);
+    if (!isnan(shtTemperature) && !isnan(shtHumidity)) {
       _temperature = shtTemperature;
       _humidity = shtHumidity;
       _hasHumidity = true;

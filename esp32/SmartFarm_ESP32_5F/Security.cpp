@@ -8,6 +8,7 @@ namespace {
 String g_key;
 bool g_everOpened = false;
 uint32_t g_openedAt = 0;
+bool g_paired = false;
 }  // namespace
 
 void begin() {
@@ -23,6 +24,7 @@ void begin() {
     g_key = String(buf);
     prefs.putString("k", g_key);
   }
+  g_paired = prefs.getBool("paired", false);
   prefs.end();
 }
 
@@ -32,6 +34,16 @@ void openPairWindow() {
   g_everOpened = true;
   g_openedAt = millis();
   Serial.println("[Security] pairing window open for 120 s");
+}
+
+bool neverPaired() { return !g_paired; }
+void markPaired() {
+  if (g_paired) return;
+  g_paired = true;
+  Preferences prefs;
+  prefs.begin("sf-sec", false);
+  prefs.putBool("paired", true);
+  prefs.end();
 }
 
 bool pairWindowOpen() { return seclogic::pairWindowOpen(g_everOpened, g_openedAt, millis()); }

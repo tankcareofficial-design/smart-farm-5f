@@ -104,6 +104,14 @@ int main() {
   // ไม่มี ack = ไม่มีฟิลด์ ack
   CHECK(buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1) > 0);
   CHECK(strstr(buf, "\"ack\"") == nullptr);
+  // ext (ระดับน้ำ/แรงดัน/แสง) ใส่เมื่อขอเท่านั้น
+  CHECK(strstr(buf, "\"ext\"") == nullptr);
+  s.water = 12.0f; s.volts = 12.34f;
+  CHECK(buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1, &ack, true) > 0);
+  CHECK(strstr(buf, "\"ext\":{\"mapValue\":{\"fields\":{\"water\":{\"doubleValue\":12.0}") != nullptr);
+  CHECK(strstr(buf, "\"lux\":{\"nullValue\":null}}}}") != nullptr);
+  CHECK(strstr(buf, "\"ip\",\"ext\",\"ack\"]") != nullptr);
+  { int b3 = 0; for (const char *p = buf; *p; ++p) b3 += (*p == '{') - (*p == '}'); CHECK(b3 == 0); }
   // id ที่ไม่ปลอดภัยถูกปฏิเสธ
   snprintf(ack.id, sizeof(ack.id), "a\"b");
   CHECK(buildCommitBody(buf, sizeof(buf), "ok-42fab", "sf-1A2B3C4D5E6F", s, "v", 1, &ack) == 0);
@@ -116,6 +124,7 @@ int main() {
   CHECK(!rpcPathAllowed("/api/v3/ota/install"));
   CHECK(!rpcPathAllowed("/api/v3/cloud/config"));
   CHECK(!rpcPathAllowed("/api/wifi/connect"));
+  CHECK(!rpcPathAllowed("/api/v3/pair"));
   CHECK(!rpcPathAllowed("/api/../x"));
   CHECK(!rpcPathAllowed("/etc/passwd"));
   CHECK(!rpcPathAllowed("/api/a b"));

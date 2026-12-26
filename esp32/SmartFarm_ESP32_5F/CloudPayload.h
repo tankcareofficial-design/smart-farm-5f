@@ -15,6 +15,9 @@ struct CloudSnapshot {
   float temp = NAN;        // °C
   float hum = NAN;         // %
   int rssi = 0;            // dBm (ไม่ใช้ตัดสินว่าเปลี่ยน)
+  float water = NAN;       // ระดับน้ำ %
+  float volts = NAN;       // แรงดันไฟเลี้ยง V
+  float lux = NAN;         // แสง
   char ip[16] = "";        // IP ในบ้าน ให้แอปแตะการ์ดแล้วคุยกับกล่องตรงได้
 };
 
@@ -75,7 +78,8 @@ inline bool validIp(const char *s) {
 inline bool sensorsMoved(const CloudSnapshot &now, const CloudSnapshot &sent) {
   return floatMoved(now.soil, sent.soil, 2.0f) ||
          floatMoved(now.temp, sent.temp, 0.5f) ||
-         floatMoved(now.hum, sent.hum, 3.0f);
+         floatMoved(now.hum, sent.hum, 3.0f) ||
+         floatMoved(now.water, sent.water, 5.0f);
 }
 
 // hasSent=false: ยังไม่เคยส่งสำเร็จ -> ส่งทันที
@@ -191,7 +195,7 @@ inline bool safeToken(const char *s, size_t maxLen) {
 inline size_t buildCommitBody(char *buf, size_t cap, const char *projectId,
                               const char *docId, const CloudSnapshot &s,
                               const char *fwVersion, uint32_t fwBuild,
-                              const CloudAck *ack = nullptr) {
+                              const CloudAck *ack = nullptr, bool withExt = false) {
   const bool withAck = ack && ack->pending;
   if (!safeToken(projectId, 63) || !safeToken(docId, 40) || !safeToken(fwVersion, 48) ||
       (withAck && (!safeToken(ack->id, 24) || !safeToken(ack->reason[0] ? ack->reason : "ok", 23)))) {
@@ -210,12 +214,19 @@ inline size_t buildCommitBody(char *buf, size_t cap, const char *projectId,
   o.add("\"fw\":{\"stringValue\":\"%s\"},", fwVersion);
   o.add("\"build\":{\"integerValue\":\"%u\"},", (unsigned)fwBuild);
   o.add("\"ip\":{\"stringValue\":\"%s\"}", validIp(s.ip) ? s.ip : "");
+  if (withExt) {  // ต้องใช้กฎ Firestore รุ่นที่อนุญาตฟิลด์ ext
+    o.add(",\"ext\":{\"mapValue\":{\"fields\":{");
+    addDouble(o, "water", s.water, true);
+    addDouble(o, "volts", s.volts, true);
+    addDouble(o, "lux", s.lux, false);
+    o.add("}}}");
+  }
   if (withAck) {
     o.add(",\"ack\":{\"mapValue\":{\"fields\":{\"id\":{\"stringValue\":\"%s\"},\"ok\":{\"booleanValue\":%s},\"reason\":{\"stringValue\":\"%s\"}}}}",
           ack->id, ack->ok ? "true" : "false", ack->reason);
   }
-  o.add("}},\"updateMask\":{\"fieldPaths\":[\"relays\",\"emergency\",\"soil\",\"temp\",\"hum\",\"rssi\",\"fw\",\"build\",\"ip\"%s]},",
-        withAck ? ",\"ack\"" : "");
+  o.add("}},\"updateMask\":{\"fieldPaths\":[\"relays\",\"emergency\",\"soil\",\"temp\",\"hum\",\"rssi\",\"fw\",\"build\",\"ip\"%s%s]},",
+        withExt ? ",\"ext\"" : "", withAck ? ",\"ack\"" : "");
   o.add("\"updateTransforms\":[{\"fieldPath\":\"lastSeen\",\"setToServerValue\":\"REQUEST_TIME\"}],");
   o.add("\"currentDocument\":{\"exists\":true}}]}");
   if (!o.ok) {
@@ -241,7 +252,7 @@ inline bool rpcPathAllowed(const char *p, size_t len) {
     if (!ok) return false;
     if (c == '.' && i + 1 < len && p[i + 1] == '.') return false;
   }
-  static const char *blocked[] = {"/api/v3/ota", "/api/v3/cloud", "/api/wifi"};
+  static const char *blocked[] = {"/api/v3/ota", "/api/v3/cloud", "/api/wifi", "/api/v3/pair"};
   for (const char *b : blocked) {
     const size_t bl = strlen(b);
     if (len >= bl && strncmp(p, b, bl) == 0) return false;

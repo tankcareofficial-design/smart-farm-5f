@@ -32,6 +32,12 @@ class AutomationEngine {
  public:
   void begin(Preferences &preferences, RelayManager &relayManager, EventLog &eventLog);
   void setAutomationControlledMask(uint32_t mask) { _automationControlledMask = mask; }
+  // ช่องที่ตารางเวลา/เงื่อนไขกำลังเปิดอยู่จริง (อัปเดตทุก loop)
+  void setAutomationRunningMask(uint32_t mask) { _automationRunningMask = mask; }
+  // หลังไฟดับ: ช่องที่ผู้ใช้เปิดค้างไว้กลับมาเปิดได้ แต่ต้องมีเวลาปิดเสมอ
+  void adoptRestoredChannels(uint32_t mask, uint32_t seconds);
+  uint32_t overrideOnMask();
+  uint32_t overrideOffMask();
   void updateOverrides(Protocol &protocol);
   bool addRule(const AutomationRule &rule, String &errorCode, String &errorMessage);
   bool removeRule(const String &ruleId);
@@ -53,6 +59,7 @@ class AutomationEngine {
   AutomationRule _rules[MAX_AUTOMATION_RULES];
   ManualOverrideState _overrides[RELAY_COUNT];
   uint32_t _automationControlledMask = 0;
+  uint32_t _automationRunningMask = 0;
   size_t _count = 0;
 
   int findRuleIndex(const String &ruleId) const;

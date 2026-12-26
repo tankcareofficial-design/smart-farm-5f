@@ -1,6 +1,7 @@
 #include "ClockService.h"
 #include <WiFi.h>
 #include <time.h>
+#include "RobustLogic.h"
 
 uint8_t ClockService::bcdToDec(uint8_t v) { return (v >> 4) * 10 + (v & 0x0F); }
 uint8_t ClockService::decToBcd(uint8_t v) { return ((v / 10) << 4) | (v % 10); }
@@ -35,8 +36,25 @@ void ClockService::update() {
     configTzTime("ICT-7", "pool.ntp.org", "time.google.com", "time.cloudflare.com");
     _ntpStarted = true;
   }
-  if (readRtc()) return;
+  if (readRtc()) {
+    disciplineFromNtp();
+    return;
+  }
   applyNtpFallback();
+}
+
+// ชิป DS3231 เดินเพี้ยนสะสมได้ หรือเคยตั้งเวลาผิด: เทียบเวลาอินเทอร์เน็ตทุกชั่วโมง ต่างเกิน 2 วินาทีให้แก้
+void ClockService::disciplineFromNtp() {
+  const time_t now = time(nullptr);
+  if (now < 1735689600) return;
+  if (_lastNtpCheckMs != 0 && !robust::elapsed(_lastNtpCheckMs, millis(), 3600000UL)) return;
+  _lastNtpCheckMs = millis() == 0 ? 1 : millis();
+  struct tm t;
+  localtime_r(&now, &t);
+  const uint32_t ntpLocal = static_cast<uint32_t>(now) + 7UL * 3600UL;  // เวลาไทย
+  if (!robust::rtcNeedsCorrection(epochLocal(), ntpLocal)) return;
+  const uint8_t dow = t.tm_wday == 0 ? 7 : (uint8_t)t.tm_wday;
+  setLocalTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, dow, t.tm_hour, t.tm_min, t.tm_sec);
 }
 
 bool ClockService::applyNtpFallback() {
@@ -58,6 +76,7 @@ bool ClockService::applyNtpFallback() {
   _snapshot.minute = t.tm_min;
   _snapshot.second = t.tm_sec;
   _snapshot.valid = true;
+  _snapshot.fromNtp = true;
   _snapshot.synchronized = true;
   _snapshot.lostPower = false;
   _snapshot.errorCode = "none";
@@ -150,6 +169,7 @@ bool ClockService::readRtc() {
   _snapshot.second = second;
   _snapshot.lostPower = lostPower;
   _snapshot.valid = !lostPower && dateTimeValid;
+  if (_snapshot.valid) _snapshot.fromNtp = false;
   _snapshot.readFailures = 0;
   _snapshot.errorCode = _snapshot.valid
       ? "none"
@@ -207,7 +227,7 @@ bool ClockService::dateTimeIso(char *buffer, size_t size) const {
 }
 
 bool ClockService::rawDateTimeIso(char *buffer, size_t size) const {
-  if (!_snapshot.available || !buffer || size < 20) return false;
+  if ((!_snapshot.available && !_snapshot.valid) || !buffer || size < 20) return false;
   if (_snapshot.year < 2000 || _snapshot.year > 2099 ||
       _snapshot.month < 1 || _snapshot.month > 12 ||
       _snapshot.day < 1 || _snapshot.day > daysInMonth(_snapshot.year, _snapshot.month) ||

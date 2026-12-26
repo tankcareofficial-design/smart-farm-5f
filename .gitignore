@@ -11,3 +11,8 @@ flutter/ios/Runner/GoogleService-Info.plist
 flutter/android/key.properties
 flutter/android/*.jks
 flutter/android/app/*.jks
+
+# ผลคอมไพล์เทสต์บนคอม
+esp32/tests/test_*
+!esp32/tests/test_*.cpp
+esp32/tests/a.out
