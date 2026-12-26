@@ -169,7 +169,8 @@ class Panel extends StatelessWidget {
             ),
           ],
         ),
-        child: child,
+        // ให้ ListTile/ปุ่มข้างในวาดแสงกดบนการ์ด ไม่โดนพื้นการ์ดบัง
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }

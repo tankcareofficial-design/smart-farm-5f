@@ -1,3 +1,4 @@
+// ignore_for_file: invalid_use_of_visible_for_testing_member
 // ถ่ายภาพหน้าจอจริงของแอปด้วยข้อมูลตัวอย่าง (ใช้ตรวจหน้าตา ไม่ใช่เทสต์ผ่าน/ไม่ผ่าน)
 // รันบน CI: flutter test --update-goldens tool/ui_preview_test.dart  -> tool/preview/*.png
 import 'dart:convert';
