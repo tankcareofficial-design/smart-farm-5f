@@ -30,19 +30,19 @@ class HoldLast {
 class NoEffectGuard {
  public:
   NoEffectGuard(uint8_t maxCycles, float minRise, uint32_t lockMs)
-      : _max(maxCycles), _rise(minRise), _lockMs(lockMs) {}
+      : _limit(maxCycles), _rise(minRise), _lockMs(lockMs) {}
   void onStart(float soil) { if (_cycles == 0 || isnan(_base)) _base = soil; }
   void onEnd(float soil, uint32_t nowMs) {
     if (isnan(soil) || isnan(_base)) return;
     if (soil - _base >= _rise) { reset(); return; }
     if (_cycles < 255) ++_cycles;
-    if (_cycles >= _max) { _locked = true; _lockedAt = nowMs; }
+    if (_cycles >= _limit) { _locked = true; _lockedAt = nowMs; }
   }
   bool locked(uint32_t nowMs) {
     if (!_locked) return false;
     if (static_cast<uint32_t>(nowMs - _lockedAt) >= _lockMs) {
       _locked = false;
-      _cycles = _max > 0 ? static_cast<uint8_t>(_max - 1) : 0;  // ลองใหม่ 1 รอบ ถ้ายังไม่ขึ้นพักต่อ
+      _cycles = _limit > 0 ? static_cast<uint8_t>(_limit - 1) : 0;  // ลองใหม่ 1 รอบ ถ้ายังไม่ขึ้นพักต่อ
       return false;
     }
     return true;
@@ -51,7 +51,7 @@ class NoEffectGuard {
   void reset() { _cycles = 0; _locked = false; _base = NAN; }
   uint8_t cycles() const { return _cycles; }
  private:
-  uint8_t _max, _cycles = 0;
+  uint8_t _limit, _cycles = 0;
   float _rise, _base = NAN;
   uint32_t _lockMs, _lockedAt = 0;
   bool _locked = false;
