@@ -16,3 +16,4 @@ flutter/android/app/*.jks
 esp32/tests/test_*
 !esp32/tests/test_*.cpp
 esp32/tests/a.out
+flutter/tool/preview/

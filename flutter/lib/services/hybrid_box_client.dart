@@ -174,20 +174,24 @@ class HybridBoxClient extends http.BaseClient {
               .timeout(localTimeout);
           // อ่านทั้งก้อนภายในเวลา เพื่อไม่ค้างกลางทาง
           final bytes = await res.stream.toBytes().timeout(localTimeout);
-          // มือถือเครื่องนี้ยังไม่ได้จับคู่กับกล่องใน Wi-Fi บ้าน (401 = กล่องไม่ได้ทำคำสั่ง)
-          // แต่เข้าสู่ระบบเป็นเจ้าของแล้ว: ส่งผ่านบัญชีแทน ผู้ใช้ไม่ต้องไปกดปุ่มที่กล่อง
-          if (res.statusCode == 401 && !isGet && cloud != null && _cloudAllowed(request.url.path)) {
-            return cloud!.send(_copy(request, 'http://box.cloud', body));
-          }
           _activeLocal = base;
           _setRoute(BoxRoute.local);
-          return http.StreamedResponse(
-            Stream.value(bytes),
-            res.statusCode,
-            headers: res.headers,
-            request: request,
-            reasonPhrase: res.reasonPhrase,
-          );
+          // มือถือเครื่องนี้ยังไม่ได้จับคู่กับกล่องใน Wi-Fi บ้าน (401 = กล่องไม่ได้ทำคำสั่ง)
+          // แต่เข้าสู่ระบบเป็นเจ้าของแล้ว: ออกจาก try ไปส่งผ่านบัญชีด้านล่างแทน
+          // ผู้ใช้ไม่ต้องไปกดปุ่มที่กล่อง
+          final useAccount = res.statusCode == 401 &&
+              !isGet &&
+              cloud != null &&
+              _cloudAllowed(request.url.path);
+          if (!useAccount) {
+            return http.StreamedResponse(
+              Stream.value(bytes),
+              res.statusCode,
+              headers: res.headers,
+              request: request,
+              reasonPhrase: res.reasonPhrase,
+            );
+          }
         } catch (e) {
           _activeLocal = null;
           if (cloud == null) {

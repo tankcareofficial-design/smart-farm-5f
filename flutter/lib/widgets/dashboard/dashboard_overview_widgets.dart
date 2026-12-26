@@ -22,6 +22,7 @@ class DashboardHeroCard extends StatelessWidget {
     this.temperature,
     this.humidity,
     this.soil,
+    this.water,
   });
 
   final FarmState state;
@@ -34,6 +35,9 @@ class DashboardHeroCard extends StatelessWidget {
   final double? temperature;
   final double? humidity;
   final double? soil;
+
+  /// ระดับน้ำในถัง (null = ไม่ได้ต่อเซ็นเซอร์ ไม่แสดงช่องนี้)
+  final double? water;
 
   @override
   Widget build(BuildContext context) {
@@ -162,30 +166,35 @@ class DashboardHeroCard extends StatelessWidget {
           ],
           const SizedBox(height: 16),
           if (statusLine != null)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            // ค่าที่ดูบ่อย: ตัวเลขใหญ่ อ่านได้โดยไม่ต้องเพ่ง
+            Row(
               children: <Widget>[
-                _CompactMetric(
-                  icon: AppIcons.power,
-                  value: '${state.activeDevices}/${state.totalDevices}',
-                  label: context.l10n.text('อุปกรณ์ทำงาน', 'Devices on'),
-                ),
-                _CompactMetric(
+                _HeroTile(
                   icon: AppIcons.thermometer,
-                  value: temperature == null ? '--' : '${temperature!.toStringAsFixed(1)} °C',
-                  label: context.l10n.text('อุณหภูมิ', 'Temperature'),
+                  value: temperature == null ? '–' : '${temperature!.toStringAsFixed(1)}°',
+                  label: context.l10n.text('อุณหภูมิ', 'Temp'),
                 ),
-                _CompactMetric(
-                  icon: AppIcons.droplet,
-                  value: humidity == null ? '--' : '${humidity!.round()} %',
-                  label: context.l10n.text('ความชื้นอากาศ', 'Air humidity'),
+                const SizedBox(width: 8),
+                _HeroTile(
+                  icon: AppIcons.cloud,
+                  value: humidity == null ? '–' : '${humidity!.round()}%',
+                  label: context.l10n.text('อากาศชื้น', 'Humidity'),
                 ),
-                _CompactMetric(
+                const SizedBox(width: 8),
+                _HeroTile(
                   icon: AppIcons.sprout,
-                  value: soil == null ? '--' : '${soil!.round()} %',
-                  label: context.l10n.text('ความชื้นดิน', 'Soil moisture'),
+                  value: soil == null ? '–' : '${soil!.round()}%',
+                  label: context.l10n.text('ดินชื้น', 'Soil'),
                 ),
+                if (water != null) ...<Widget>[
+                  const SizedBox(width: 8),
+                  _HeroTile(
+                    icon: AppIcons.waves,
+                    value: '${water!.round()}%',
+                    label: context.l10n.text('น้ำในถัง', 'Tank'),
+                    warn: water! < 15,
+                  ),
+                ],
               ],
             )
           else
@@ -294,6 +303,53 @@ class DashboardConnectionBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Text(label, style: SFTextStyles.caption.copyWith(color: color)),
         ],
+      ),
+    );
+  }
+}
+
+class _HeroTile extends StatelessWidget {
+  const _HeroTile({required this.icon, required this.value, required this.label, this.warn = false});
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Semantics(
+        label: '$label $value',
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+          decoration: BoxDecoration(
+            color: warn ? const Color(0xFFB3402F) : Colors.white.withValues(alpha: .13),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: <Widget>[
+              Icon(icon, color: const Color(0xFFC9F5D2), size: 20),
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.1, fontWeight: FontWeight.w900),
+                ),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(color: Colors.white.withValues(alpha: .88), fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

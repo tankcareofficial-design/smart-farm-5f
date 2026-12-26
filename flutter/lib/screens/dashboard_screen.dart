@@ -198,6 +198,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         temperature: widget.controller.temperature,
                         humidity: widget.controller.humidity,
                         soil: widget.controller.soilMoisture,
+                        water: widget.controller.waterLevel,
                       ),
                     );
                   }),
@@ -214,7 +215,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onGo: widget.onNavigate,
                     ),
                   ),
-                  FadeSlideIn(delayMs: 70, child: FarmHealthCard(result: health)),
+                  // ปกติดีไม่ต้องแสดงคะแนนซ้ำกับการ์ดหลัก แสดงเมื่อมีเรื่องต้องดู
+                  if (widget.controller.connected && health.readiness != FarmReadinessState.ready)
+                    FadeSlideIn(delayMs: 70, child: FarmHealthCard(result: health)),
                   // AI เป็นตัวเลือก: แสดงการ์ดเฉพาะเมื่อมีอุปกรณ์ที่ให้ AI ดูแล
                   if (_aiInUse) ...<Widget>[
                     const SizedBox(height: 12),

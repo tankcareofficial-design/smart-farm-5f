@@ -73,9 +73,23 @@ jobs:
         run: dart format --output=none lib test
       - run: flutter analyze
       - run: flutter test
+      # ภาพหน้าจอจริงด้วยข้อมูลตัวอย่าง ไว้ตรวจหน้าตา (ไม่ทำให้ CI ล้ม)
+      - name: UI previews
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y -q fonts-tlwg-loma-otf >/dev/null
+          flutter test --update-goldens tool/ui_preview_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-previews-${{ github.sha }}
+          path: flutter/tool/preview/*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   apk:
     name: Android demo APK
+    if: github.event_name == 'workflow_dispatch'
     needs: flutter
     runs-on: ubuntu-latest
     defaults:
