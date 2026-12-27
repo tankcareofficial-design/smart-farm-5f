@@ -1,10 +1,10 @@
 #pragma once
 #include <Arduino.h>
 
-static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-16";
+static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-17";
 // ความปลอดภัย: รหัสประจำกล่องสุ่มเองและจับคู่ด้วยปุ่ม BOOT (ดู Security.h) ไม่มีรหัสตายตัวในโค้ดแล้ว
 // เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้
-static constexpr uint32_t FW_BUILD = 16;
+static constexpr uint32_t FW_BUILD = 17;
 // OTA ออนไลน์: ดึงจาก Firebase Hosting ของโปรเจกต์นี้เท่านั้น (ดู docs/UPDATE_HOSTING_TH.md)
 static constexpr char OTA_MANIFEST_URL[] =
     "https://ok-42fab.web.app/updates/firmware.json";

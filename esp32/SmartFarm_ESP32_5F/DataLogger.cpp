@@ -128,6 +128,32 @@ bool readChunk(int file, size_t offset, size_t maxLen, String &data, size_t &tot
   return true;
 }
 
+static size_t feedTail(const char *path, size_t tail, datalog::DayHistory &out) {
+  if (!FFat.exists(path)) return 0;
+  File f = FFat.open(path, FILE_READ);
+  if (!f) return 0;
+  const size_t total = f.size();
+  if (total > tail) f.seek(total - tail);
+  char line[200], buf[512];
+  size_t len = 0;
+  for (;;) {
+    const size_t got = f.read(reinterpret_cast<uint8_t *>(buf), sizeof(buf));
+    if (got == 0) break;
+    for (size_t i = 0; i < got; i++) {
+      if (buf[i] == '\n') { line[len] = 0; out.addRow(line); len = 0; }
+      else if (len + 1 < sizeof(line)) line[len++] = buf[i];
+    }
+  }
+  f.close();
+  return total;
+}
+
+void readDay(datalog::DayHistory &out) {
+  if (!g_ok || out.now == 0) return;
+  constexpr size_t kTail = 18000;  // 145 แถว x ไม่เกิน ~120 ไบต์
+  if (feedTail(kCur, kTail, out) < kTail) feedTail(kOld, kTail, out);
+}
+
 bool clear() {
   if (!g_ok) return false;
   FFat.remove(kCur);

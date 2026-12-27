@@ -16,6 +16,7 @@
 #include "OtaOnline.h"
 #include "RobustLogic.h"
 #include <esp_task_wdt.h>
+#include <memory>
 
 void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
                           StateManager &stateManager,
@@ -130,6 +131,8 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { if (!guard()) return; handleDeviceEvaluate(); });
   _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { if (!guard()) return; handleDeviceDelete(); });
   _server.on("/api/v3/runtime", HTTP_GET, [this]() { handleRuntime(); });
+  _server.on("/api/v3/display", HTTP_GET, [this]() { handleDisplay(); });
+  _server.on("/api/v3/history", HTTP_GET, [this]() { handleHistory(); });
   _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
   _server.on("/api/v3/log/chunk", HTTP_GET, [this]() { handleLogChunk(); });
   _server.on("/api/v3/log/clear", HTTP_POST, [this]() { if (!guard()) return; handleLogClear(); });
@@ -784,6 +787,95 @@ void WiFiTransport::addCorsHeaders() {
 }
 
 // ---- บันทึกข้อมูลฟาร์ม (สำหรับเทรน AI) ----
+// ---- จอหน้าตู้ (CYD): ทุกอย่างที่หน้าจอใช้ในคำขอเดียว อ่านอย่างเดียว ----
+static void putNum(JsonObject o, const char *key, float v, int digits) {
+  if (!isnan(v)) o[key] = serialized(String(v, digits));  // ไม่มีเซ็นเซอร์ = ไม่ส่งช่องนั้น
+}
+
+void WiFiTransport::handleDisplay() {
+  _clockService->update();
+  JsonDocument response;
+  response["ok"] = true;
+  response["v"] = 1;
+  response["id"] = _deviceId;
+  response["fw"] = FW_BUILD;
+  response["em"] = _emergencyLatched;
+  response["t"] = _clockService->epochLocal();
+  response["net"] = WiFi.status() == WL_CONNECTED;
+
+  JsonObject s = response["s"].to<JsonObject>();
+  putNum(s, "soil", _stateManager->soilMoisture(), 1);
+  putNum(s, "temp", _stateManager->temperature(), 1);
+  if (_stateManager->hasHumidity()) putNum(s, "hum", _stateManager->humidity(), 1);
+  putNum(s, "water", ExtraSensors::waterPercent(), 1);
+  putNum(s, "lux", ExtraSensors::lux(), 0);
+  putNum(s, "volt", ExtraSensors::busVolts(), 2);
+
+  JsonDocument overrideDoc;
+  JsonArray overrides = overrideDoc.to<JsonArray>();
+  _automationEngine->writeOverridesJson(overrides);
+  JsonArray channels = response["ch"].to<JsonArray>();
+  for (size_t i = 0; i < RELAY_COUNT; ++i) {
+    JsonObject o = channels.add<JsonObject>();
+    const bool on = _relayManager->get(i);
+    o["on"] = on;
+    if ((overrides[i]["active"] | false) && (overrides[i]["forcedOn"] | false) == on) {
+      o["hand"] = true;  // คนสั่ง
+      const uint32_t left = overrides[i]["remainingSeconds"] | 0U;
+      if (on && left > 0) o["left"] = left;
+    }
+  }
+  _scheduleAutomationEngine->fillDisplayJson(channels);
+  const int mist = MistController::configuredChannel();
+  const uint32_t ai = BrainController::configuredMask();
+  for (size_t i = 0; i < RELAY_COUNT; ++i) {
+    JsonObject o = channels[i];
+    if (static_cast<int>(i) == mist) {
+      if (o["n"].isNull()) o["n"] = "พ่นหมอก";
+      o["ty"] = "fogger";
+      o["m"] = "mist";
+    } else if (ai & (1UL << i)) {
+      if (o["n"].isNull()) { o["n"] = "ปั๊มรดน้ำ"; o["ty"] = "pump"; }
+      o["m"] = "ai";
+    }
+  }
+
+  const WeatherService::Today day = WeatherService::today();
+  if (day.ok) {
+    JsonObject wx = response["wx"].to<JsonObject>();
+    putNum(wx, "now", day.now, 1);
+    wx["code"] = day.code;
+    wx["rain"] = WeatherService::rainProb3h();
+    JsonArray parts = wx["p"].to<JsonArray>();  // [เช้า, บ่าย, ค่ำ] = [องศา, รหัสอากาศ, โอกาสฝน]
+    for (int p = 0; p < 3; ++p) {
+      JsonArray a = parts.add<JsonArray>();
+      if (isnan(day.part[p])) a.add(nullptr); else a.add(lroundf(day.part[p]));
+      a.add(day.partCode[p]);
+      a.add(day.partRain[p]);
+    }
+  }
+  sendJson(200, response);
+}
+
+void WiFiTransport::handleHistory() {
+  _clockService->update();
+  auto day = std::unique_ptr<datalog::DayHistory>(new datalog::DayHistory());
+  day->now = _clockService->epochLocal();
+  DataLogger::readDay(*day);
+  JsonDocument response;
+  response["ok"] = true;
+  response["t"] = day->now;
+  static const char *names[datalog::DayHistory::METRICS] = {"soil", "temp", "hum", "water"};
+  for (int m = 0; m < datalog::DayHistory::METRICS; ++m) {
+    JsonArray a = response[names[m]].to<JsonArray>();
+    for (int i = 0; i < datalog::DayHistory::POINTS; ++i) {
+      const float v = day->at(m, i);
+      if (isnan(v)) a.add(nullptr); else a.add(serialized(String(v, 1)));
+    }
+  }
+  sendJson(200, response);
+}
+
 void WiFiTransport::handleLogInfo() {
   JsonDocument response;
   DataLogger::writeInfo(response.to<JsonObject>());

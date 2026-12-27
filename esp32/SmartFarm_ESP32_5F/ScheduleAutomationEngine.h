@@ -79,6 +79,8 @@ class ScheduleAutomationEngine {
   bool evaluateDevice(const String &deviceId, bool emergency, DecisionResult &result) const;
   void writeJson(JsonArray array) const;
   void writeRuntimeJson(JsonArray array) const;
+  // ชื่อ/ชนิด/แผนของแต่ละช่องแบบสั้น สำหรับจอหน้าตู้ (array มีครบทุกช่องแล้ว)
+  void fillDisplayJson(JsonArray channels) const;
   bool nextRunIso(const ScheduleRule &rule, char *buffer, size_t size) const;
   size_t count() const { return _count; }
   uint32_t revision() const { return _revision; }

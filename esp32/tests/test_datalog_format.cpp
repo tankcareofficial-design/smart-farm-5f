@@ -42,6 +42,24 @@ int main() {
   for (const char *p = row; *p; p++) rc += *p == ',';
   CHECK(commas == rc);
 
+  // กราฟ 24 ชั่วโมง: เฉลี่ยรายชั่วโมง ไม่มีค่า = NAN ค่าเก่า/อนาคต/เวลาเพี้ยนไม่ปน
+  {
+    DayHistory d; d.now = 1766828460UL;
+    char l[200];
+    auto row2 = [&](uint32_t t, float soil, float temp, float water) {
+      Accumulator x; x.add(0, temp, 60.0f, soil, false, NAN, NAN, water);
+      formatRow(l, sizeof(l), t, x); d.addRow(l);
+    };
+    row2(d.now - 60, 40, 30, 70); row2(d.now - 600, 50, 32, 72);
+    row2(d.now - 24 * 3600, 20, NAN, NAN); row2(d.now - 26 * 3600, 99, 99, 99);
+    row2(d.now + 3600, 99, 99, 99); row2(0, 99, 99, 99);
+    d.addRow("# smartfarm-log"); d.addRow("t,temp_c"); d.addRow(""); d.addRow("31.0,75.0,,1.1");
+    CHECK(fabsf(d.at(0, 24) - 45.0f) < 0.01f); CHECK(fabsf(d.at(1, 24) - 31.0f) < 0.01f);
+    CHECK(fabsf(d.at(2, 24) - 60.0f) < 0.01f); CHECK(fabsf(d.at(3, 24) - 71.0f) < 0.01f);
+    CHECK(fabsf(d.at(0, 0) - 20.0f) < 0.01f); CHECK(std::isnan(d.at(1, 0))); CHECK(std::isnan(d.at(3, 0)));
+    for (int i = 1; i < 24; i++) CHECK(std::isnan(d.at(0, i)));
+  }
+
   printf("%s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
   return fails ? 1 : 0;
 }

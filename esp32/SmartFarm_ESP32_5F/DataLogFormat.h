@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace datalog {
@@ -72,5 +73,36 @@ inline size_t formatRow(char *buf, size_t n, uint32_t epochLocal, const Accumula
   if (w < 0 || (size_t)(len + w) >= n) return 0;
   return (size_t)(len + w);
 }
+
+// ค่าเฉลี่ยรายชั่วโมง 24 ชั่วโมงล่าสุด (จุดที่ 24 = ตอนนี้) สำหรับกราฟบนจอ
+struct DayHistory {
+  static constexpr int POINTS = 25;
+  static constexpr int METRICS = 4;  // soil, temp, hum, water
+  uint32_t now = 0;
+  float sum[METRICS][POINTS] = {{0}};
+  uint16_t n[METRICS][POINTS] = {{0}};
+
+  void addRow(const char *line) {
+    uint32_t t = 0;
+    const char *p = line;
+    if (*p < '0' || *p > '9') return;
+    for (; *p >= '0' && *p <= '9'; p++) t = t * 10 + (uint32_t)(*p - '0');
+    if (*p != ',' || t == 0 || t > now) return;
+    const uint32_t back = (now - t + 1800UL) / 3600UL;
+    if (back >= (uint32_t)POINTS) return;
+    const int slot = POINTS - 1 - (int)back;
+    for (int col = 1; *p == ','; col++) {
+      p++;
+      const int m = col == 3 ? 0 : col == 1 ? 1 : col == 2 ? 2 : col == 16 ? 3 : -1;
+      char *end = nullptr;
+      const float v = strtof(p, &end);
+      if (m >= 0 && end != p) { sum[m][slot] += v; n[m][slot]++; }
+      while (*p && *p != ',') p++;
+    }
+  }
+  float at(int metric, int slot) const {
+    return n[metric][slot] ? sum[metric][slot] / n[metric][slot] : NAN;
+  }
+};
 
 }  // namespace datalog

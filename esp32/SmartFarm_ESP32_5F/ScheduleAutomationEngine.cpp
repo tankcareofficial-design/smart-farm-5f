@@ -367,6 +367,27 @@ bool ScheduleAutomationEngine::nextRunIso(const ScheduleRule&r,char*buffer,size_
 
 void ScheduleAutomationEngine::writeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["id"]=r.id;o["name"]=r.name;o["deviceId"]=r.deviceId;o["deviceType"]=r.deviceType;o["controlMode"]=r.controlMode;o["enabled"]=r.enabled;o["priority"]=r.priority;o["conditionLogic"]=r.conditionLogic;JsonObject s=o["trigger"]["schedule"].to<JsonObject>();s["enabled"]=r.scheduleEnabled;s["hour"]=r.hour;s["minute"]=r.minute;s["endHour"]=r.endHour;s["endMinute"]=r.endMinute;s["mode"]=r.useTimeWindow?"window":"at";JsonArray ds=s["daysOfWeek"].to<JsonArray>();for(int d=1;d<=7;d++)if(r.dayMask&(1<<(d-1)))ds.add(d);JsonArray cs=o["conditions"].to<JsonArray>();for(uint8_t n=0;n<r.conditionCount;n++){const auto&c=r.conditions[n];JsonObject x=cs.add<JsonObject>();x["type"]=c.type;x["sensorId"]=c.sensorId;x["metric"]=c.metric;x["operator"]=c.op;x["value"]=c.value;if(!isnan(c.valueHigh))x["valueHigh"]=c.valueHigh;}JsonObject ac=o["actions"].to<JsonArray>().add<JsonObject>();ac["type"]="relay_pulse";ac["relayChannel"]=r.relayChannel;ac["durationSeconds"]=r.durationSeconds;JsonObject sf=o["safety"].to<JsonObject>();sf["maxRuntimeSeconds"]=r.maxRuntimeSeconds;sf["cooldownSeconds"]=r.cooldownSeconds;o["runtimeState"]=stateName(r.runtimeState);o["requestedOn"]=r.requestedOn;o["running"]=r.offAtMs!=0;o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["lastResult"]=r.lastResult;o["lastExecutionKey"]=r.lastExecutionKey;char next[24];if(nextRunIso(r,next,sizeof(next)))o["nextRunAt"]=next;else o["nextRunAt"]=nullptr;}}
 void ScheduleAutomationEngine::writeRuntimeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["deviceId"]=r.deviceId;o["ruleId"]=r.id;o["relayChannel"]=r.relayChannel;o["requestedState"]=r.requestedOn?"on":"off";o["actualRelayState"]=_relays&&_relays->get(r.relayChannel)?"on":"off";o["runtimeState"]=stateName(r.runtimeState);o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["pausedSeconds"]=r.userPaused&&!robust::elapsed(r.userPausedAtMs,millis(),robust::USER_PAUSE_MS)?(robust::USER_PAUSE_MS-(uint32_t)(millis()-r.userPausedAtMs))/1000UL:0;o["lastResult"]=r.lastResult;o["remainingSeconds"]=r.offAtMs&&((int32_t)(r.offAtMs-millis())>0)?(r.offAtMs-millis())/1000UL:0;}}
+void ScheduleAutomationEngine::fillDisplayJson(JsonArray channels) const {
+  for (size_t i = 0; i < _count; i++) {
+    const ScheduleRule &r = _rules[i];
+    if (r.relayChannel >= channels.size()) continue;
+    JsonObject o = channels[r.relayChannel];
+    if (!o["n"].isNull() && !r.requestedOn) continue;  // ช่องเดียวกันหลายแผน: เอาแผนที่กำลังทำงาน
+    o["n"] = r.name;
+    o["ty"] = r.deviceType;
+    const bool sensor = sensorDriven(r);
+    o["m"] = !r.enabled || r.controlMode == "manual" ? "manual" : sensor ? "sensor" : r.scheduleEnabled ? "time" : "manual";
+    if (r.scheduleEnabled) o["at"] = r.hour * 60 + r.minute;
+    if (r.conditionCount > 0) {
+      o["cm"] = r.conditions[0].metric;
+      o["co"] = r.conditions[0].op;
+      if (!isnan(r.conditions[0].value)) o["cv"] = r.conditions[0].value;
+    }
+    if (r.waitingReason.length()) o["w"] = r.waitingReason; else o.remove("w");
+    if (!sensor && r.offAtMs && (int32_t)(r.offAtMs - millis()) > 0 && o["left"].isNull())
+      o["left"] = (r.offAtMs - millis()) / 1000UL;
+  }
+}
 void ScheduleAutomationEngine::save(){if(!_prefs)return;JsonDocument d;JsonArray a=d.to<JsonArray>();writeJson(a);
   // เก็บเฉพาะค่าตั้ง (ไม่เก็บสถานะที่คำนวณใหม่ได้) และใช้ blob: ข้อความ NVS จำกัด 4000 ไบต์ อุปกรณ์หลายตัวจะบันทึกไม่ลง
   for(JsonObject o:a){o.remove("runtimeState");o.remove("requestedOn");o.remove("waitingReason");o.remove("activeReason");o.remove("lastResult");o.remove("nextRunAt");}
