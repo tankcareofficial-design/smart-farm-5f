@@ -815,11 +815,11 @@ void setLink(bool on, bool look) { online = on; searching = look; }
 
 void onResult(const Cmd &c, Result res) {
   if (c.type == C_STOP) {
-    if (stopPhase == S_SENDING) { stopPhase = res == R_OK ? S_SENT : S_FAILED; later(); }
+    if (stopPhase == S_SENDING) { stopPhase = res == RES_OK ? S_SENT : S_FAILED; later(); }
     return;
   }
-  if (res == R_OK) return;
-  if (res == R_NEED_PAIR) {  // จอยังไม่เคยจับคู่: พาไปหน้าจับคู่ แล้วทำคำสั่งเดิมต่อให้
+  if (res == RES_OK) return;
+  if (res == RES_NEED_PAIR) {  // จอยังไม่เคยจับคู่: พาไปหน้าจับคู่ แล้วทำคำสั่งเดิมต่อให้
     held = c;
     hasHeld = true;
     pairing = true;
@@ -832,7 +832,7 @@ void onResult(const Cmd &c, Result res) {
   if (c.type == C_RELEASE) releasing = false;
   if (c.type == C_RELAY) { waitOnMs = 0; go(P_DEVICES); }
   if (c.type == C_HISTORY) return;
-  toast(res == R_LOCKED ? "กล่องหยุดฉุกเฉินอยู่" : "ส่งคำสั่งไม่สำเร็จ ลองอีกครั้ง");
+  toast(res == RES_LOCKED ? "กล่องหยุดฉุกเฉินอยู่" : "ส่งคำสั่งไม่สำเร็จ ลองอีกครั้ง");
   later();
 }
 

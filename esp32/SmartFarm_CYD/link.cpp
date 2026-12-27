@@ -58,7 +58,7 @@ void post(MsgType t, const ui::Cmd &c, ui::Result r) {
 }
 
 ui::Result resultOf(int code) {
-  return code == 200 ? ui::R_OK : code == 401 || code == 403 ? ui::R_NEED_PAIR : code == 423 ? ui::R_LOCKED : ui::R_FAILED;
+  return code == 200 ? ui::RES_OK : code == 401 || code == 403 ? ui::RES_NEED_PAIR : code == 423 ? ui::RES_LOCKED : ui::RES_FAILED;
 }
 
 bool tryPair() {
@@ -119,12 +119,12 @@ void worker(void *) {
     bool got = xQueueReceive(cmds, &job, pdMS_TO_TICKS(60)) == pdTRUE;
     const ui::Cmd c = job.cmd;
     // คำสั่งเปิดที่ค้างนานระหว่าง Wi-Fi หลุดต้องทิ้ง ไม่ให้ปั๊มเปิดเองทีหลัง
-    if (got && c.type == ui::C_RELAY && c.on && millis() - job.at > 7000) { post(M_RESULT, c, ui::R_FAILED); got = false; }
+    if (got && c.type == ui::C_RELAY && c.on && millis() - job.at > 7000) { post(M_RESULT, c, ui::RES_FAILED); got = false; }
     if (got && c.type == ui::C_RETRY) { anyBox = joinNow = true; lostAt = millis(); searching = true; }
     if (got && c.type == ui::C_PAIR_CANCEL) pairing = false;
 
     if (WiFi.status() != WL_CONNECTED) {
-      if (got && c.type != ui::C_RETRY && c.type != ui::C_PAIR_CANCEL) post(M_RESULT, c, ui::R_FAILED);
+      if (got && c.type != ui::C_RETRY && c.type != ui::C_PAIR_CANCEL) post(M_RESULT, c, ui::RES_FAILED);
       if (online && millis() - lastOk > LOST_MS) { online = false; lostAt = millis(); }
       searching = millis() - lostAt < SEARCH_MS;
       if (joinNow || millis() - lastJoin > 5000) {
@@ -141,7 +141,7 @@ void worker(void *) {
         case ui::C_STOP: {
           int code = -1;
           for (int i = 0; i < 3 && code != 200; ++i) code = request("POST", "/api/emergency-stop", "{}", nullptr);
-          post(M_RESULT, c, code == 200 ? ui::R_OK : ui::R_FAILED);
+          post(M_RESULT, c, code == 200 ? ui::RES_OK : ui::RES_FAILED);
           pollNow = true;
           break;
         }
@@ -176,7 +176,7 @@ void worker(void *) {
       }
     }
     if (pairing && (lastPair == 0 || millis() - lastPair > 2000)) {
-      if (tryPair()) { pairing = false; post(M_PAIRED, ui::Cmd{}, ui::R_OK); }
+      if (tryPair()) { pairing = false; post(M_PAIRED, ui::Cmd{}, ui::RES_OK); }
       lastPair = millis();
     }
     if (pollNow || lastPoll == 0 || millis() - lastPoll >= POLL_MS) {
@@ -218,7 +218,7 @@ void send(const ui::Cmd &c) {
     xQueueSendToFront(cmds, &j, 0);
     return;
   }
-  if (xQueueSend(cmds, &j, 0) != pdTRUE) ui::onResult(c, ui::R_FAILED);
+  if (xQueueSend(cmds, &j, 0) != pdTRUE) ui::onResult(c, ui::RES_FAILED);
 }
 
 void pump() {

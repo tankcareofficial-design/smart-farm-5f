@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
   tap(60, 90); CHECK(ui::page() == ui::P_TIMER);
   tap(265, 90); CHECK(ui::page() == ui::P_RUNNING);
   CHECK(sent.size() == 1 && sent[0].type == ui::C_RELAY && sent[0].ch == 0 && sent[0].on && sent[0].seconds == 900);
-  ui::onResult(sent[0], ui::R_OK);
+  ui::onResult(sent[0], ui::RES_OK);
   shot(dir, "running_wait");
   farm::State on = good;
   on.ch[0].on = on.ch[0].hand = true; on.ch[0].left = 840;
@@ -114,7 +114,7 @@ int main(int argc, char **argv) {
 
   // จอยังไม่จับคู่: พาไปหน้าจับคู่ แล้วทำคำสั่งเดิมต่อ
   ui::open(ui::P_TIMER, 0); sent.clear(); tap(160, 90);
-  ui::Cmd c5 = sent[0]; ui::onResult(c5, ui::R_NEED_PAIR); run(250);
+  ui::Cmd c5 = sent[0]; ui::onResult(c5, ui::RES_NEED_PAIR); run(250);
   CHECK(ui::page() == ui::P_PAIR && sent.back().type == ui::C_PAIR);
   shot(dir, "pair_screen");
   ui::onPaired(); run(250); CHECK(sent.back().type == ui::C_RELAY && sent.back().seconds == 300 && ui::page() == ui::P_RUNNING);
@@ -127,9 +127,9 @@ int main(int argc, char **argv) {
   sent.clear(); tap(286, 24);
   CHECK(sent.size() == 1 && sent[0].type == ui::C_STOP && ui::page() == ui::P_STOPPED);
   shot(dir, "stopping");
-  ui::onResult(sent[0], ui::R_FAILED); run(250); shot(dir, "stop_failed");
+  ui::onResult(sent[0], ui::RES_FAILED); run(250); shot(dir, "stop_failed");
   sent.clear(); tap(160, 200); CHECK(sent.size() == 1 && sent[0].type == ui::C_STOP);
-  ui::onResult(sent[0], ui::R_OK);
+  ui::onResult(sent[0], ui::RES_OK);
   farm::State em = good; em.stopped = true;
   feed(em); CHECK(ui::page() == ui::P_STOPPED); shot(dir, "stopped");
   sent.clear(); press(160, 200, 1000); CHECK(sent.empty());   // แตะสั้นไม่ปลด
