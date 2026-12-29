@@ -9,7 +9,8 @@ namespace ExtraSensors {
 void begin(Preferences &prefs);
 void update(float airTempC);  // เรียกใน loop (ภายในจำกัดความถี่)
 float soilPercent();          // NAN ถ้าไม่ต่อ
-float waterPercent();         // NAN ถ้าไม่ต่อ/อ่านไม่ได้
+bool soilProbeOpen();         // โมดูลต่ออยู่แต่โพรบหลุด/อยู่ในอากาศ (soilPercent เป็น NAN)
+float waterPercent();         // NAN ถ้าไม่ต่อ/อ่านไม่ได้/ยังไม่คาลิเบรตถังครบ 2 จุด
 float lux();
 float busVolts();
 void writeJson(JsonObject out);

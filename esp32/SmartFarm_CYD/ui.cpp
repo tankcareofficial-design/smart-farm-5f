@@ -261,7 +261,7 @@ void pill(lv_obj_t *p, int right, int y, int h, int pad, const lv_font_t *f, con
 }
 icon_id_t bellIcon() { return alerts.count() ? IC_BELL : IC_BELL_QUIET; }
 icon_id_t moodIcon() { return alerts.count() ? IC_THIRSTY : IC_PLANT; }
-icon_id_t alertIcon(int k) { return k == A_WATER ? IC_TANK : k == A_SOIL ? IC_SOIL : IC_TEMP; }
+icon_id_t alertIcon(int k) { return k == A_WATER ? IC_TANK : k == A_SOIL || k == A_PROBE ? IC_SOIL : IC_TEMP; }
 
 void buildHome() {
   lv_obj_t *m = box(root, 5, 5, 38, 38, 11, th().card);
@@ -321,7 +321,7 @@ void buildValues() {
     lv_obj_t *b = button(root, 5 + (i % 3) * 105, i < 3 ? 48 : 144, 100, 91, 14, th().card, i < GRAPHS ? graphCb : nullptr, i);
     if (i >= GRAPHS) lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE);
     image(b, 8, 4, v[i].ic, 34);
-    const Word w = wordOf(i, st.v[i]);
+    const Word w = i == SOIL && st.probeOpen ? Word{"หลุด", TN_BAD} : wordOf(i, st.v[i]);
     pill(b, 93, 11, 19, 7, &th700_13, w.text, th().pill[w.tone], th().pillInk[w.tone]);
     char t[16];
     valueText(i, st.v[i], t, sizeof(t));
@@ -558,14 +558,16 @@ void buildAlerts() {
     if (!alerts.on[k]) continue;
     const float v = Alerts::valueOf(st, k);
     if (k == A_WATER) { snprintf(t, sizeof(t), "น้ำในถังเหลือ %.0f%%", v); snprintf(s, sizeof(s), "เติมน้ำก่อนเปิดปั๊ม"); }
+    else if (k == A_PROBE) { snprintf(t, sizeof(t), "เซ็นเซอร์ดินหลุด"); snprintf(s, sizeof(s), "งดรดน้ำเองอยู่ เสียบโพรบลงดิน"); }
     else if (k == A_SOIL) { snprintf(t, sizeof(t), "ดินแห้งมาก %.0f%%", v); snprintf(s, sizeof(s), "ตรวจปั๊มรดน้ำ"); }
     else { snprintf(t, sizeof(t), "อากาศร้อนจัด %.1f°", v); snprintf(s, sizeof(s), fan ? "พัดลมเปิดให้แล้ว" : "เปิดพัดลมหรือพ่นหมอก"); }
     add(alertIcon(k), t, s, alerts.since[k], true);
   }
   for (const AlertRow &d : alerts.done) {
     if (d.kind < 0 || (alerts.count() && row >= 2)) continue;
-    snprintf(t, sizeof(t), "%s", d.kind == A_WATER ? "เติมน้ำในถังแล้ว" : d.kind == A_SOIL ? "ดินกลับมาชื้นแล้ว" : "อากาศเย็นลงแล้ว");
-    snprintf(s, sizeof(s), d.kind == A_HOT ? "จาก %.1f° เป็น %.1f°" : "จาก %.0f%% เป็น %.0f%%", d.from, d.value);
+    snprintf(t, sizeof(t), "%s", d.kind == A_WATER ? "เติมน้ำในถังแล้ว" : d.kind == A_PROBE ? "ต่อเซ็นเซอร์ดินแล้ว" : d.kind == A_SOIL ? "ดินกลับมาชื้นแล้ว" : "อากาศเย็นลงแล้ว");
+    if (d.kind == A_PROBE) snprintf(s, sizeof(s), "กลับมาอ่านค่าได้ปกติ");
+    else snprintf(s, sizeof(s), d.kind == A_HOT ? "จาก %.1f° เป็น %.1f°" : "จาก %.0f%% เป็น %.0f%%", d.from, d.value);
     add(alertIcon(d.kind), t, s, d.at, false);
   }
   if (alerts.count()) add(IC_OK, "เรื่องอื่นปกติดี", "ต่อกล่องอยู่", 0, false);
@@ -665,7 +667,7 @@ void buildShow() {
   r.strip = text(root, 14, 66, 170, 23, &th600_16, th().muted, "");
   const Strip s = stripOf(st, alerts);
   image(root, 14, 98, s.alert >= 0 ? alertIcon(s.alert) : IC_OK, 26);
-  static const char *bad[ALERTS] = {"น้ำใกล้หมด", "ดินแห้งมาก", "ร้อนจัด"};
+  static const char *bad[ALERTS] = {"น้ำใกล้หมด", "เซ็นเซอร์หลุด", "ดินแห้งมาก", "ร้อนจัด"};
   text(root, 46, 96, 134, 30, &th700_21, th().ink, s.alert >= 0 ? bad[s.alert] : calmText(st));
   static const struct { int m; icon_id_t ic; const char *f; } v[4] = {
       {TEMP, IC_TEMP, "%.1f°"}, {HUM, IC_HUM, "%.0f%%"}, {SOIL, IC_SOIL, "%.0f%%"}, {WATER, IC_TANK, "%.0f%%"}};
@@ -738,6 +740,7 @@ uint32_t signatureOf(Page p) {
   num(p);
   num(alerts.count());
   num(st.internet);
+  num(st.probeOpen);
   num(isnan(st.v[SOIL]) + 2 * isnan(st.v[TEMP]) + 4 * isnan(st.v[HUM]) + 8 * isnan(st.v[WATER]));
   if (p == P_VALUES || p == P_SHOW || p == P_GRAPH || p == P_ALERTS)
     for (float v : st.v) num(isnan(v) ? -99999 : (int32_t)lroundf(v * 10));

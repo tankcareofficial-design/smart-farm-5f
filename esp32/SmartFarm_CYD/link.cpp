@@ -18,6 +18,7 @@ SemaphoreHandle_t lock;
 farm::State state;        // ใช้ภายใต้ lock
 farm::History history;    // ใช้ภายใต้ lock
 bool newState = false, newHistory = false;
+volatile uint32_t lastOk = 0;  // เวลาที่กล่องตอบล่าสุด
 volatile bool online = false, searching = true, wantForget = false;
 Preferences prefs;
 String key, boxSsid;
@@ -104,7 +105,7 @@ bool joinBox(bool anyBox) {
 }
 
 void worker(void *) {
-  uint32_t lastOk = 0, lastPoll = 0, lastJoin = 0, lostAt = millis(), lastPair = 0;
+  uint32_t lastPoll = 0, lastJoin = 0, lostAt = millis(), lastPair = 0;
   bool pairing = false, anyBox = false, joinNow = true;
   for (;;) {
     if (wantForget) {
@@ -139,6 +140,7 @@ void worker(void *) {
     if (got) {
       switch (c.type) {
         case ui::C_STOP: {
+          pairing = false;
           int code = -1;
           for (int i = 0; i < 3 && code != 200; ++i) code = request("POST", "/api/emergency-stop", "{}", nullptr);
           post(M_RESULT, c, code == 200 ? ui::RES_OK : ui::RES_FAILED);
@@ -154,7 +156,7 @@ void worker(void *) {
           if (c.on) snprintf(body, sizeof(body), "{\"channel\":%u,\"on\":true,\"overrideSeconds\":%lu}", c.ch, (unsigned long)c.seconds);
           else snprintf(body, sizeof(body), "{\"channel\":%u,\"on\":false}", c.ch);
           int code = request("POST", "/api/relay", body, nullptr);
-          if (code < 0) code = request("POST", "/api/relay", body, nullptr);  // คำสั่งซ้ำได้ ไม่สลับสถานะ
+          if (code < 0 && (!c.on || millis() - job.at < 5000)) code = request("POST", "/api/relay", body, nullptr);  // คำสั่งซ้ำได้ ไม่สลับสถานะ
           post(M_RESULT, c, resultOf(code));
           pollNow = true;
           break;
@@ -230,7 +232,8 @@ void pump() {
     if (newHistory) { h = history; newHistory = false; gotHistory = true; }
     xSemaphoreGive(lock);
   }
-  ui::setLink(online, searching);
+  // ระหว่างสแกนหากล่อง worker หยุดรอหลายวินาที จึงตัดสินจากอายุข้อมูลตรงนี้ ไม่โชว์ค่าเก่าว่าเป็นค่าสด
+  ui::setLink(online && millis() - lastOk <= LOST_MS, searching);
   Msg m;
   while (xQueueReceive(msgs, &m, 0) == pdTRUE) {
     if (m.type == M_PAIRED) ui::onPaired(); else ui::onResult(m.cmd, m.result);

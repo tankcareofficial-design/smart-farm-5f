@@ -18,6 +18,7 @@ FarmStatusText farmStatusText({
   double? humidity,
   List<String> runningNames = const <String>[],
   bool mistSpraying = false,
+  bool soilProbeOpen = false,
 }) {
   String t(String th, String en) => thai ? th : en;
   if (!connected) {
@@ -33,6 +34,14 @@ FarmStatusText farmStatusText({
       headline: t('หยุดฉุกเฉินอยู่', 'Emergency stop is on'),
       detail: t('อุปกรณ์ทุกตัวปิดอยู่ กดปุ่มปลดล็อกเมื่อพร้อม', 'All devices are off. Release when ready.'),
       tone: 2,
+    );
+  }
+  if (soilProbeOpen) {
+    return FarmStatusText(
+      headline: t('เซ็นเซอร์ดินหลุด', 'Soil probe is disconnected'),
+      detail: t('งดรดน้ำอัตโนมัติไว้ก่อน เสียบโพรบลงดินและตรวจสาย',
+          'Automatic watering is paused. Push the probe into the soil and check its wire.'),
+      tone: 1,
     );
   }
   final parts = <String>[];

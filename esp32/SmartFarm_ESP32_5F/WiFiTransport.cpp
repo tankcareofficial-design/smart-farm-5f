@@ -282,6 +282,7 @@ void WiFiTransport::handleState() {
   } else {
     metrics["soilMoisture"] = nullptr;
   }
+  metrics["soilProbe"] = ExtraSensors::soilProbeOpen() ? "open" : "ok";
   if (!isnan(_stateManager->temperature())) {
     metrics["temperature"] = serialized(String(_stateManager->temperature(), 2));
   } else {
@@ -694,6 +695,7 @@ void WiFiTransport::handleSnapshot() {
   char iso[24]; if (_clockService->rawDateTimeIso(iso, sizeof(iso))) clock["dateTimeLocal"] = iso; else clock["dateTimeLocal"] = nullptr;
   JsonObject metrics = response["metrics"].to<JsonObject>();
   if (isnan(_stateManager->soilMoisture())) metrics["soilMoisture"] = nullptr; else metrics["soilMoisture"] = _stateManager->soilMoisture();
+  metrics["soilProbe"] = ExtraSensors::soilProbeOpen() ? "open" : "ok";
   if (isnan(_stateManager->temperature())) metrics["temperature"] = nullptr; else metrics["temperature"] = _stateManager->temperature();
   if (!_stateManager->hasHumidity() || isnan(_stateManager->humidity())) metrics["humidity"] = nullptr; else metrics["humidity"] = _stateManager->humidity();
   health["storageOk"] = _scheduleAutomationEngine->storageOk();
@@ -805,6 +807,7 @@ void WiFiTransport::handleDisplay() {
 
   JsonObject s = response["s"].to<JsonObject>();
   putNum(s, "soil", _stateManager->soilMoisture(), 1);
+  if (ExtraSensors::soilProbeOpen()) response["probe"] = "open";
   putNum(s, "temp", _stateManager->temperature(), 1);
   if (_stateManager->hasHumidity()) putNum(s, "hum", _stateManager->humidity(), 1);
   putNum(s, "water", ExtraSensors::waterPercent(), 1);

@@ -21,6 +21,7 @@ import 'package:smart_farm/core/theme/sf_theme.dart';
 import 'package:smart_farm/core/ui/farm_kit.dart';
 import 'package:smart_farm/devices_v2/devices_tab.dart';
 import 'package:smart_farm/graphs/graphs_screen.dart';
+import 'package:smart_farm/pages/sensor_lab_page.dart';
 import 'package:smart_farm/screens/dashboard_screen.dart';
 import 'package:smart_farm/screens/home_screen.dart';
 import 'package:smart_farm/screens/notification_settings_page.dart';
@@ -77,12 +78,12 @@ http.Client _box() => MockClient((req) async {
       Object body;
       switch (req.url.path) {
         case '/api/device':
-          body = <String, Object?>{'ok': true, 'deviceId': 'sf-64B9509FC114', 'firmwareVersion': '0.9.0-5f-r8.18-cloud-16', 'relayCount': 8, 'hardwareProfile': 'smart_farm_8ch_v1'};
+          body = <String, Object?>{'ok': true, 'deviceId': 'sf-64B9509FC114', 'firmwareVersion': '0.9.0-5f-r8.18-cloud-18', 'relayCount': 8, 'hardwareProfile': 'smart_farm_8ch_v1'};
         case '/api/state':
           body = <String, Object?>{
             'ok': true,
             'deviceId': 'sf-64B9509FC114',
-            'firmwareVersion': '0.9.0-5f-r8.18-cloud-16',
+            'firmwareVersion': '0.9.0-5f-r8.18-cloud-18',
             'rssi': -58,
             'metrics': <String, Object?>{'soilMoisture': 46.0, 'temperature': 33.4, 'humidity': 61.0, 'waterLevel': 72.0, 'lux': 18400, 'busVolts': 12.31},
             'relays': <Object?>[
@@ -91,6 +92,14 @@ http.Client _box() => MockClient((req) async {
             'manualOverrides': <Object?>[
               <String, Object?>{'channel': 0, 'active': true, 'forcedOn': true, 'remainingSeconds': 840},
             ],
+          };
+        case '/api/v3/sensors':
+          body = <String, Object?>{
+            'ok': true,
+            'soil': <String, Object?>{'present': true, 'probe': 'open', 'raw': 4095, 'pct': null, 'dry': 3000, 'wet': 1200, 'drySet': false, 'wetSet': false, 'calibrated': false},
+            'water': <String, Object?>{'ok': true, 'cm': 31.4, 'pct': null, 'emptyCm': 100, 'fullCm': 25, 'emptySet': true, 'fullSet': false, 'calibrated': false},
+            'light': <String, Object?>{'ok': true, 'lux': 18400},
+            'power': <String, Object?>{'ok': false, 'volts': null},
           };
         case '/api/v3/clock':
           body = <String, Object?>{'clock': <String, Object?>{'available': true, 'valid': true, 'source': 'ds3231', 'quality': 'rtc', 'dateTimeLocal': '2026-12-26T09:41:00'}};
@@ -267,6 +276,15 @@ void main() {
       _big = s == '_big';
       await shot(t, '5_alerts$s', NotificationSettingsPage(store: SettingsStore(), notifier: _Notifier(), storage: _Storage()), height: 1050, dark: dark);
     });
+    testWidgets('sensors$s', (t) async {
+      _big = s == '_big';
+      final (c, _, _, _) = await connect(t);
+      await shot(t, '9_sensors$s', SensorLabPage(controller: c), height: 1500, dark: dark);
+      expect(find.text('โพรบหลุด'), findsOneWidget);
+      expect(find.text('บันทึกค่าแห้ง'), findsOneWidget);
+      expect(find.text('31 ซม.'), findsOneWidget);
+      c.dispose();
+    });
     testWidgets('updates$s', (t) async {
       _big = s == '_big';
       await shot(
@@ -276,7 +294,7 @@ void main() {
           controllerBaseUrl: 'http://box',
           box: Esp32HttpService(client: _box()),
           service: UpdateService(
-            client: MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode(<String, Object?>{'version': '0.9.22', 'build': 161, 'url': 'https://x/a.apk', 'notes': 'แจ้งเตือนเข้ามือถือ'})), 200)),
+            client: MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode(<String, Object?>{'version': '0.9.23', 'build': 162, 'url': 'https://x/a.apk', 'notes': 'แจ้งเตือนเข้ามือถือ'})), 200)),
           ),
         ),
         dark: dark,

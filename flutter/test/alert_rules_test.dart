@@ -21,7 +21,7 @@ void main() {
   test('normal values: silent', () {
     final r = _run(_box(soil: 60, temp: 30, water: 80), _t0, const <String, int>{});
     expect(r.alerts, isEmpty);
-    expect(r.memory, isEmpty);
+    expect(r.memory.keys, <String>['sf-1|soilSeen']);
   });
 
   test('offline after 10 minutes, once, then a single "back online"', () {
@@ -55,6 +55,26 @@ void main() {
     memory = _run(_box(water: 60), _t0, memory).memory;
     expect(memory, isEmpty);
     expect(_run(_box(water: 10), _t0, memory).alerts, hasLength(1));
+  });
+
+  test('soil reading that disappears: one alert after 5 minutes, silent for a box that never had one', () {
+    expect(_run(_box(), _t0, const <String, int>{}).memory, isEmpty);
+    var m = _run(_box(soil: 55), _t0, const <String, int>{}).memory;
+    var r = _run(_box(), _t0, m);
+    expect(r.alerts, isEmpty);
+    r = _run(_box(), _t0.add(const Duration(minutes: 4)), r.memory);
+    expect(r.alerts, isEmpty);
+    r = _run(_box(), _t0.add(const Duration(minutes: 6)), r.memory);
+    expect(r.alerts.single.kind, AlertKind.soilSensor);
+    expect(r.alerts.single.body, contains('งดรดน้ำอัตโนมัติ'));
+    m = r.memory;
+    expect(_run(_box(), _t0.add(const Duration(minutes: 9)), m).alerts, isEmpty);
+    // กลับมาแล้วหายสั้น ๆ (กล่องรีสตาร์ต) ไม่เตือน
+    m = _run(_box(soil: 50), _t0, m).memory;
+    m = _run(_box(), _t0, m).memory;
+    r = _run(_box(soil: 50), _t0.add(const Duration(minutes: 2)), m);
+    expect(r.alerts, isEmpty);
+    expect(r.memory.containsKey('sf-1|soilLost'), isFalse);
   });
 
   test('repeats after 6 hours while still bad', () {

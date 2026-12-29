@@ -107,9 +107,13 @@ class _SensorLabPageState extends State<SensorLabPage> {
     required String value,
     required String detail,
     required String wiring,
+    String? warning,
     List<(String, VoidCallback)> actions = const [],
     int delay = 0,
   }) {
+    final warn = ok && warning != null;
+    final tagColor = warn ? kSun : ok ? kLeafBright : kRose;
+    final tagInk = warn ? context.titleColor : ok ? kLeaf : kRose;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: FadeSlideIn(
@@ -135,16 +139,14 @@ class _SensorLabPageState extends State<SensorLabPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: (ok ? kLeafBright : kRose).withValues(alpha: .13),
+                  color: tagColor.withValues(alpha: warn ? .28 : .13),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(ok ? AppIcons.circleCheck : AppIcons.unlink,
-                      size: 15, color: ok ? kLeaf : kRose),
+                  Icon(ok && !warn ? AppIcons.circleCheck : AppIcons.unlink, size: 15, color: tagInk),
                   const SizedBox(width: 4),
-                  Text(ok ? _t('ทำงาน', 'Working') : _t('ไม่พบ', 'Not found'),
-                      style: TextStyle(
-                          color: ok ? kLeaf : kRose, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  Text(warn ? warning : ok ? _t('ทำงาน', 'Working') : _t('ไม่พบ', 'Not found'),
+                      style: TextStyle(color: tagInk, fontSize: 12.5, fontWeight: FontWeight.w800)),
                 ]),
               ),
             ]),
@@ -205,11 +207,14 @@ class _SensorLabPageState extends State<SensorLabPage> {
     final s = _s;
     Map<String, dynamic> m(String k) => (s?[k] as Map?)?.cast<String, dynamic>() ?? const {};
     final soil = m('soil'), water = m('water'), light = m('light'), power = m('power');
-    final found = [soil['pct'] is num, water['ok'] == true, light['ok'] == true, power['ok'] == true]
+    final found = [soil['pct'] is num || soil['probe'] == 'open', water['ok'] == true, light['ok'] == true, power['ok'] == true]
         .where((x) => x)
         .length;
     final soilCal = soil['calibrated'] == true ? '' : _t(' · ยังไม่ได้คาลิเบรต', ' · not calibrated');
-    final tankCal = water['calibrated'] == true ? '' : _t(' · ยังไม่ได้คาลิเบรต', ' · not calibrated');
+    final probeOpen = soil['probe'] == 'open';
+    final tankSetup = _t(
+        'นี่คือระยะถึงผิวน้ำ ตั้งให้ครบ 2 จุดจึงจะรู้ว่าน้ำเหลือกี่เปอร์เซ็นต์: ถังว่าง ${water['emptySet'] == true ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง'} · ถังเต็ม ${water['fullSet'] == true ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง'}',
+        'This is the distance to the water. Set both points to get a percentage: empty ${water['emptySet'] == true ? 'set' : 'not set'} · full ${water['fullSet'] == true ? 'set' : 'not set'}');
     return SubPage(
       title: _t('ทดสอบเซ็นเซอร์', 'Sensor test'),
       children: [
@@ -248,9 +253,14 @@ class _SensorLabPageState extends State<SensorLabPage> {
               icon: AppIcons.sprout,
               color: kSoil,
               title: _t('ความชื้นดิน', 'Soil moisture'),
-              ok: soil['pct'] is num,
-              value: sensorNum(soil['pct'], dec: 0, unit: '%'),
-              detail: _t('ค่าดิบ ${sensorNum(soil['raw'], dec: 0)} · แห้ง ${soil['dry']} · เปียก ${soil['wet']}$soilCal',
+              ok: soil['pct'] is num || probeOpen,
+              warning: probeOpen ? _t('โพรบหลุด', 'Probe off') : null,
+              value: probeOpen ? _t('ไม่อยู่ในดิน', 'Not in soil') : sensorNum(soil['pct'], dec: 0, unit: '%'),
+              detail: probeOpen
+                  ? _t(
+                      'ค่าดิบ ${sensorNum(soil['raw'], dec: 0)} · เสียบโพรบลงดินหรือตรวจสาย 2 เส้นที่ก้าน ระหว่างนี้กล่องงดรดน้ำอัตโนมัติ ถ้ากำลังคาลิเบรตในอากาศ กดบันทึกค่าแห้งได้เลย',
+                      'Raw ${sensorNum(soil['raw'], dec: 0)} · push the probe into the soil or check its two wires. Automatic watering is paused. If you are calibrating in air, tap Set dry now.')
+                  : _t('ค่าดิบ ${sensorNum(soil['raw'], dec: 0)} · แห้ง ${soil['dry']} · เปียก ${soil['wet']}$soilCal',
                   'Raw ${sensorNum(soil['raw'], dec: 0)} · dry ${soil['dry']} · wet ${soil['wet']}$soilCal'),
               wiring: _t(
                   'ต่อขา AO → GPIO1, VCC → GPIO2 (กล่องจ่ายไฟให้เอง), GND → GND${soil['raw'] is num ? ' · ค่าดิบตอนนี้ ${sensorNum(soil['raw'], dec: 0)} (ต่ำเกินจะถือว่าไม่ได้ต่อ)' : ''}',
@@ -266,10 +276,13 @@ class _SensorLabPageState extends State<SensorLabPage> {
               color: kWater,
               title: _t('ระดับน้ำในถัง', 'Tank level'),
               ok: water['ok'] == true,
-              value: sensorNum(water['pct'], dec: 0, unit: '%'),
-              detail: _t(
-                  'ระยะถึงผิวน้ำ ${sensorNum(water['cm'], unit: 'ซม.')} · ว่าง ${water['emptyCm']} ซม. · เต็ม ${water['fullCm']} ซม.$tankCal',
-                  'Distance ${sensorNum(water['cm'], unit: 'cm')} · empty ${water['emptyCm']} cm · full ${water['fullCm']} cm$tankCal'),
+              warning: water['calibrated'] == false ? _t('ยังไม่ตั้งถัง', 'Set tank') : null,
+              value: water['pct'] is num
+                  ? sensorNum(water['pct'], dec: 0, unit: '%')
+                  : sensorNum(water['cm'], dec: 0, unit: _t('ซม.', 'cm')),
+              detail: water['calibrated'] == false ? tankSetup : _t(
+                  'ระยะถึงผิวน้ำ ${sensorNum(water['cm'], unit: 'ซม.')} · ว่าง ${water['emptyCm']} ซม. · เต็ม ${water['fullCm']} ซม.',
+                  'Distance ${sensorNum(water['cm'], unit: 'cm')} · empty ${water['emptyCm']} cm · full ${water['fullCm']} cm'),
               wiring: _t('JSN-SR04T: Trig → GPIO11, Echo → GPIO12 (ผ่านตัวแบ่งแรงดัน 5V→3.3V), ไฟ 5V และ GND',
                   'JSN-SR04T: Trig → GPIO11, Echo → GPIO12 (via a 5V→3.3V divider), 5V and GND'),
               actions: [

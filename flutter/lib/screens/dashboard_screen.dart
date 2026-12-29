@@ -187,6 +187,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       humidity: widget.controller.humidity,
                       runningNames: widget.store.outputs.where((d) => d.isOn).map((d) => d.name).toList(),
                       mistSpraying: _mist?['spraying'] == true,
+                      soilProbeOpen: widget.controller.soilProbeOpen,
                     );
                     return FadeSlideIn(
                       delayMs: 40,

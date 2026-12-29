@@ -58,6 +58,51 @@ inline float waterPercent(float distCm, float emptyCm, float fullCm) {
 // ขา ADC ลอย/ไม่ได้ต่อ อ่านได้ค่าต่ำมาก (หลักสิบ) ส่วนเซ็นเซอร์ที่ต่ออยู่ไม่ลงต่ำกว่านี้ -> ถือว่าไม่มีเซ็นเซอร์
 inline bool soilRawPlausible(float raw) { return !isnan(raw) && raw >= 100.0f; }
 
+// โพรบแบบขาโลหะที่ก้านหลุด/ดึงออกจากดิน = วงจรเปิด อ่านได้สูงสุด เหมือน "แห้ง 0%" ทุกอย่าง
+// แยกจากดินที่แห้งลงจริงด้วยความเร็ว: ดินแห้งทีละน้อย แต่สายหลุดค่ากระโดดในการอ่านครั้งเดียว
+// เปิดเครื่องมาเจอวงจรเปิดเลย = ยังไม่เชื่อ (ปลอดภัยไว้ก่อน งดรดน้ำอัตโนมัติ)
+class SoilProbe {
+ public:
+  enum State : uint8_t { OK, SUSPECT, OPEN };  // SUSPECT = เพิ่งเจอครั้งเดียว รอยืนยันครั้งถัดไป
+  static constexpr float OPEN_RAW = 4000.0f;   // ค่าอิ่มตัวเมื่อไม่มีน้ำเชื่อมขา
+  static constexpr float JUMP = 150.0f;
+  static constexpr uint8_t RECOVER = 3;
+
+  // calibratedDry: ค่าดิบตอนคาลิเบรต "วางในอากาศ" (NAN = ยังไม่คาลิเบรต)
+  static float openLevel(float calibratedDry) {
+    if (isnan(calibratedDry) || calibratedDry < 2000.0f) return OPEN_RAW;
+    const float l = calibratedDry - 60.0f;
+    return l < OPEN_RAW ? l : OPEN_RAW;
+  }
+  State feed(float raw, float openAt) {
+    if (raw < openAt) {
+      _last = raw;
+      if (_state == OPEN && ++_good < RECOVER) return _state;
+      _state = OK;
+      _dry = false;
+      _good = 0;
+      return _state;
+    }
+    _good = 0;
+    if (_state == OPEN || _dry) return _state;
+    if (_state == SUSPECT) { _state = OPEN; return _state; }
+    if (!isnan(_last) && raw - _last < JUMP) { _dry = true; return _state; }  // แห้งลงเอง
+    _state = SUSPECT;
+    return _state;
+  }
+  void reset() { *this = SoilProbe(); }
+  State state() const { return _state; }
+
+ private:
+  State _state = OK;
+  float _last = NAN;
+  uint8_t _good = 0;
+  bool _dry = false;
+};
+
+// ค่าอ้างอิง 2 จุดของการคาลิเบรต ตั้งทีละจุดได้ เทียบกันเฉพาะเมื่ออีกจุดถูกตั้งจริงแล้ว
+inline bool pairOk(float a, float b, bool otherSet, float minGap) { return !otherSet || fabsf(a - b) >= minGap; }
+
 // ความชื้นดิน %: ค่าแห้ง/เปียกจากการคาลิเบรต (ค่าแห้งสูงกว่าเปียกสำหรับเซ็นเซอร์แบบความต้านทาน/ capacitive)
 inline float soilPercent(float raw, float dry, float wet) {
   if (isnan(raw) || dry == wet) return NAN;

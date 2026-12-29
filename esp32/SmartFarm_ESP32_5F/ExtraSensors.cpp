@@ -8,9 +8,10 @@
 namespace {
 Preferences *g_prefs = nullptr;
 float g_soilDry = SOIL_ADC_DRY, g_soilWet = SOIL_ADC_WET;
-bool g_soilCal = false;
+bool g_drySet = false, g_wetSet = false;
+extra::SoilProbe g_probe;
 float g_tankEmpty = 100.0f, g_tankFull = 25.0f;
-bool g_tankCal = false;
+bool g_emptySet = false, g_fullSet = false;
 
 float g_soilRaw = NAN, g_soilPct = NAN;
 bool g_soilPresent = false;
@@ -50,7 +51,12 @@ void readSoil() {
   if (SOIL_POWER_PIN >= 0) digitalWrite(SOIL_POWER_PIN, LOW);
   g_soilRaw = sum / 8.0f;
   g_soilPresent = extra::soilRawPlausible(g_soilRaw);
-  g_soilPct = g_soilPresent ? extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet) : NAN;
+  if (!g_soilPresent) { g_probe.reset(); g_soilPct = NAN; return; }
+  switch (g_probe.feed(g_soilRaw, extra::SoilProbe::openLevel(g_drySet ? g_soilDry : NAN))) {
+    case extra::SoilProbe::OPEN: g_soilPct = NAN; break;
+    case extra::SoilProbe::SUSPECT: break;  // คงค่าเดิมไว้ 1 รอบ
+    default: g_soilPct = extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet);
+  }
 }
 
 void pingWater(float airTempC) {
@@ -72,10 +78,12 @@ void begin(Preferences &prefs) {
   g_prefs = &prefs;
   g_soilDry = prefs.getFloat("sl_dry", SOIL_ADC_DRY);
   g_soilWet = prefs.getFloat("sl_wet", SOIL_ADC_WET);
-  g_soilCal = prefs.isKey("sl_dry") && prefs.isKey("sl_wet");
+  g_drySet = prefs.isKey("sl_dry");
+  g_wetSet = prefs.isKey("sl_wet");
   g_tankEmpty = prefs.getFloat("tk_e", 100.0f);
   g_tankFull = prefs.getFloat("tk_f", 25.0f);
-  g_tankCal = prefs.isKey("tk_e") && prefs.isKey("tk_f");
+  g_emptySet = prefs.isKey("tk_e");
+  g_fullSet = prefs.isKey("tk_f");
   if (SOIL_SENSOR_ADC_PIN >= 0) {
     analogSetPinAttenuation(SOIL_SENSOR_ADC_PIN, ADC_11db);
     pinMode(SOIL_SENSOR_ADC_PIN, INPUT);
@@ -107,7 +115,9 @@ void update(float airTempC) {
 }
 
 float soilPercent() { return g_soilPct; }
+bool soilProbeOpen() { return g_soilPresent && g_probe.state() == extra::SoilProbe::OPEN; }
 float waterPercent() {
+  if (!g_emptySet || !g_fullSet) return NAN;  // ยังไม่รู้ขนาดถัง ไม่เดาเปอร์เซ็นต์
   if (millis() - g_distLastGoodMs > 10000UL || isnan(g_distMed)) return NAN;
   return extra::waterPercent(g_distMed, g_tankEmpty, g_tankFull);
 }
@@ -123,11 +133,14 @@ void writeJson(JsonObject out) {
   JsonObject s = out["soil"].to<JsonObject>();
   s["pin"] = SOIL_SENSOR_ADC_PIN;
   s["present"] = g_soilPresent;
+  s["probe"] = !g_soilPresent ? "none" : soilProbeOpen() ? "open" : "ok";
   putF(s, "raw", g_soilRaw, 0);
   putF(s, "pct", g_soilPct);
   s["dry"] = (int)g_soilDry;
   s["wet"] = (int)g_soilWet;
-  s["calibrated"] = g_soilCal;
+  s["drySet"] = g_drySet;
+  s["wetSet"] = g_wetSet;
+  s["calibrated"] = g_drySet && g_wetSet;
   JsonObject w = out["water"].to<JsonObject>();
   const bool fresh = !isnan(g_distMed) && millis() - g_distLastGoodMs <= 10000UL;
   w["ok"] = fresh;
@@ -135,7 +148,9 @@ void writeJson(JsonObject out) {
   putF(w, "pct", waterPercent());
   w["emptyCm"] = (int)g_tankEmpty;
   w["fullCm"] = (int)g_tankFull;
-  w["calibrated"] = g_tankCal;
+  w["emptySet"] = g_emptySet;
+  w["fullSet"] = g_fullSet;
+  w["calibrated"] = g_emptySet && g_fullSet;
   JsonObject l = out["light"].to<JsonObject>();
   l["ok"] = g_vemlOk;
   putF(l, "lux", g_lux, 0);
@@ -148,23 +163,23 @@ bool calibrate(const String &what, String &error) {
   if (!g_prefs) { error = "not_ready"; return false; }
   if (what == "soil_dry" || what == "soil_wet") {
     if (!g_soilPresent) { error = "no_soil_reading"; return false; }
-    if (what == "soil_dry") g_soilDry = g_soilRaw; else g_soilWet = g_soilRaw;
-    if (fabsf(g_soilDry - g_soilWet) < 100.0f) { error = "dry_wet_too_close"; return false; }
-    g_prefs->putFloat("sl_dry", g_soilDry);
-    g_prefs->putFloat("sl_wet", g_soilWet);
-    g_soilCal = true;
-    g_soilPct = extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet);
+    const bool dry = what == "soil_dry";
+    if (!extra::pairOk(g_soilRaw, dry ? g_soilWet : g_soilDry, dry ? g_wetSet : g_drySet, 100.0f)) {
+      error = "dry_wet_too_close";
+      return false;
+    }
+    if (dry) { g_soilDry = g_soilRaw; g_drySet = true; } else { g_soilWet = g_soilRaw; g_wetSet = true; }
+    g_prefs->putFloat(dry ? "sl_dry" : "sl_wet", g_soilRaw);
+    if (!isnan(g_soilPct)) g_soilPct = extra::soilPercent(g_soilRaw, g_soilDry, g_soilWet);
     return true;
   }
   if (what == "tank_empty" || what == "tank_full") {
     if (isnan(g_distMed)) { error = "no_water_reading"; return false; }
-    float e = g_tankEmpty, f = g_tankFull;
-    if (what == "tank_empty") e = g_distMed; else f = g_distMed;
-    if (!(e > f + 5.0f)) { error = "empty_must_be_farther_than_full"; return false; }
-    g_tankEmpty = e; g_tankFull = f;
-    g_prefs->putFloat("tk_e", e);
-    g_prefs->putFloat("tk_f", f);
-    g_tankCal = true;
+    const bool empty = what == "tank_empty";
+    const float e = empty ? g_distMed : g_tankEmpty, f = empty ? g_tankFull : g_distMed;
+    if ((empty ? g_fullSet : g_emptySet) && !(e > f + 5.0f)) { error = "empty_must_be_farther_than_full"; return false; }
+    if (empty) { g_tankEmpty = e; g_emptySet = true; } else { g_tankFull = f; g_fullSet = true; }
+    g_prefs->putFloat(empty ? "tk_e" : "tk_f", g_distMed);
     return true;
   }
   error = "bad_target";

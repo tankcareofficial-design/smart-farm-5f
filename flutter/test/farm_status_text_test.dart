@@ -15,6 +15,13 @@ void main() {
     expect(farmStatusText(thai: true, connected: true, emergency: false, temperature: 36).tone, 1);
   });
 
+  test('soil probe off is said plainly, after emergency', () {
+    final s = farmStatusText(thai: true, connected: true, emergency: false, temperature: 30, soilProbeOpen: true);
+    expect(s.headline, 'เซ็นเซอร์ดินหลุด');
+    expect(s.detail, contains('งดรดน้ำอัตโนมัติ'));
+    expect(farmStatusText(thai: true, connected: true, emergency: true, soilProbeOpen: true).tone, 2);
+  });
+
   test('what is running', () {
     expect(farmStatusText(thai: true, connected: true, emergency: false, temperature: 30, runningNames: ['ปั๊มน้ำ']).detail,
         'เปิดอยู่: ปั๊มน้ำ');

@@ -148,6 +148,15 @@ int main(int argc, char **argv) {
   ui::open(ui::P_SHOW); run(20); shot(dir, "show_low");
   farm::State back = good; feed(back); ui::open(ui::P_ALERTS); run(20); shot(dir, "alerts_done");
 
+  // โพรบดินหลุด -> เสียบกลับ
+  farm::State pb = load(R"({"ok":true,"em":false,"t":1798364460,"net":true,"probe":"open","s":{"temp":31,"hum":61,"water":72},"ch":[{"n":"รดน้ำผักบุ้ง","ty":"valve","on":false,"m":"sensor","cm":"soil_moisture","co":"<","cv":30,"w":"sensor_unavailable:soil_moisture"},{"on":false},{"on":false},{"on":false},)" CH_REST "}");
+  CHECK(pb.probeOpen); feed(pb);
+  ui::open(ui::P_HOME); run(20); shot(dir, "probe_home");
+  ui::open(ui::P_VALUES); run(20); shot(dir, "probe_values");
+  ui::open(ui::P_ALERTS); run(20); shot(dir, "probe_alerts");
+  ui::open(ui::P_SHOW); run(20); shot(dir, "probe_show");
+  feed(good); ui::open(ui::P_ALERTS); run(20); shot(dir, "probe_fixed");
+
   // ไม่มีเซ็นเซอร์/นาฬิกา/เน็ตเลย + ชื่อยาว
   farm::State none = load(R"({"ok":true,"em":false,"t":0,"net":false,"s":{},"ch":[{"n":"ปั๊มน้ำหยดแปลงผักสวนครัวหลังบ้านคุณยายตัวที่หนึ่ง","ty":"pump","on":true,"left":7300,"hand":true,"m":"manual"},{"on":true},{"n":"พ่นหมอก","ty":"fogger","on":true,"m":"mist"},{"n":"AI","ty":"pump","on":false,"m":"ai","w":"clock_invalid"},)" CH_REST "}");
   feed(none);

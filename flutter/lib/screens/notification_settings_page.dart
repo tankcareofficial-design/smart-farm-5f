@@ -219,6 +219,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> wit
                     _t('ต้องต่อเซ็นเซอร์ระดับน้ำ', 'Needs the water level sensor')),
                 _kindRow(AlertKind.soil, AppIcons.sprout, kSoil, _t('ดินแห้งมาก', 'Soil is very dry'),
                     _t('ต้องต่อเซ็นเซอร์ความชื้นดิน', 'Needs the soil sensor')),
+                _kindRow(AlertKind.soilSensor, AppIcons.unlink, kSoil, _t('เซ็นเซอร์ดินหลุด', 'Soil sensor lost'),
+                    _t('เคยอ่านค่าได้แล้วหายไปเกิน 5 นาที', 'It was reading, then stopped for 5 minutes')),
                 _kindRow(AlertKind.hot, AppIcons.thermometer, kSun, _t('อากาศร้อนจัด', 'Very hot'),
                     _t('ต้องต่อเซ็นเซอร์อุณหภูมิ', 'Needs the temperature sensor'),
                     last: true),

@@ -42,6 +42,25 @@ int main() {
   CHECK(isnan(soilPercent(2000, 2000, 2000)));
   // ขา ADC ลอย (ค่าหลักสิบ) = ไม่มีเซ็นเซอร์; ค่าปกติและแห้งจัดผ่าน
   CHECK(!soilRawPlausible(26.0f)); CHECK(!soilRawPlausible(NAN)); CHECK(soilRawPlausible(1200.0f)); CHECK(soilRawPlausible(4095.0f));
+  // โพรบดินหลุด: กระโดดไปสุดสเกล = หลุด (ยืนยัน 2 ครั้ง) แห้งช้า ๆ = ดินแห้งจริง
+  {
+    SoilProbe p; const float at = SoilProbe::openLevel(NAN); CHECK(at == 4000.0f);
+    CHECK(p.feed(2500, at) == SoilProbe::OK);
+    CHECK(p.feed(4095, at) == SoilProbe::SUSPECT); CHECK(p.feed(4095, at) == SoilProbe::OPEN);
+    CHECK(p.feed(2500, at) == SoilProbe::OPEN); CHECK(p.feed(4095, at) == SoilProbe::OPEN);   // หน้าสัมผัสติด ๆ ดับ ๆ
+    CHECK(p.feed(2500, at) == SoilProbe::OPEN); CHECK(p.feed(2500, at) == SoilProbe::OPEN); CHECK(p.feed(2500, at) == SoilProbe::OK);
+    CHECK(p.feed(4095, at) == SoilProbe::SUSPECT); CHECK(p.feed(2500, at) == SoilProbe::OK);  // สัญญาณรบกวนครั้งเดียว
+  }
+  {
+    SoilProbe p;  // แห้งลงเรื่อย ๆ ทั้งวัน ต้องไม่ถือว่าหลุด และรดแล้วกลับมาปกติ
+    for (float r = 2500; r < 4095; r += 20) CHECK(p.feed(r, 4000) == SoilProbe::OK);
+    for (int i = 0; i < 100; i++) CHECK(p.feed(4095, 4000) == SoilProbe::OK);
+    CHECK(p.feed(2000, 4000) == SoilProbe::OK);
+    CHECK(p.feed(4095, 4000) == SoilProbe::SUSPECT);
+  }
+  { SoilProbe p; CHECK(p.feed(4095, 4000) == SoilProbe::SUSPECT); CHECK(p.feed(4095, 4000) == SoilProbe::OPEN); }  // หลุดมาตั้งแต่เปิดเครื่อง
+  CHECK(SoilProbe::openLevel(3900) == 3840.0f); CHECK(SoilProbe::openLevel(4095) == 4000.0f); CHECK(SoilProbe::openLevel(800) == 4000.0f);
+  CHECK(pairOk(28, 25, false, 5)); CHECK(!pairOk(28, 25, true, 5)); CHECK(pairOk(60, 25, true, 5));
   if (fails == 0) printf("test_extra_logic PASS\n");
   return fails ? 1 : 0;
 }

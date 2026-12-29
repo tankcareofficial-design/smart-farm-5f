@@ -143,6 +143,9 @@ class SmartFarmController extends ChangeNotifier {
   DateTime? lastUpdated;
 
   double? soilMoisture;
+
+  /// โมดูลดินต่ออยู่แต่โพรบหลุด/อยู่ในอากาศ (กล่อง cloud-18 ขึ้นไป)
+  bool soilProbeOpen = false;
   double? waterLevel;
   double? lux;
   double? busVolts;
@@ -866,6 +869,7 @@ class SmartFarmController extends ChangeNotifier {
     final metrics = data['metrics'];
     if (metrics is Map) {
       soilMoisture = _toDouble(metrics['soilMoisture']);
+      soilProbeOpen = metrics['soilProbe'] == 'open';
       waterLevel = _toDouble(metrics['waterLevel']);
       lux = _toDouble(metrics['lux']);
       busVolts = _toDouble(metrics['busVolts']);

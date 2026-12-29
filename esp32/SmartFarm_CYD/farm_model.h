@@ -35,7 +35,7 @@ struct Weather {
 };
 
 struct State {
-  bool stopped = false, internet = false;
+  bool stopped = false, internet = false, probeOpen = false;  // probeOpen = โพรบดินหลุด
   uint32_t epoch = 0;  // เวลาท้องถิ่น, 0 = นาฬิกากล่องยังไม่ตรง
   int fw = 0;
   float v[METRICS] = {NAN, NAN, NAN, NAN, NAN, NAN};
@@ -67,6 +67,7 @@ inline bool parseState(JsonVariantConst j, State &out) {
   State s;
   s.stopped = j["em"] | false;
   s.internet = j["net"] | false;
+  s.probeOpen = !strcmp(j["probe"] | "", "open");
   s.epoch = j["t"] | 0U;
   s.fw = j["fw"] | 0;
   static const char *k[METRICS] = {"soil", "temp", "hum", "water", "lux", "volt"};
@@ -119,7 +120,7 @@ inline bool parseHistory(JsonVariantConst j, History &h) {
 }
 
 // ---------- แจ้งเตือน (เกณฑ์เดียวกับแอป: alert_rules.dart) ----------
-enum AlertKind { A_WATER, A_SOIL, A_HOT, ALERTS };
+enum AlertKind { A_WATER, A_PROBE, A_SOIL, A_HOT, ALERTS };
 struct AlertRow {
   int8_t kind = -1;  // -1 = ว่าง
   bool active = false;
@@ -128,18 +129,20 @@ struct AlertRow {
 };
 
 struct Alerts {
-  bool on[ALERTS] = {false, false, false};
-  uint32_t since[ALERTS] = {0, 0, 0};
-  float worst[ALERTS] = {NAN, NAN, NAN};
+  bool on[ALERTS] = {false};
+  uint32_t since[ALERTS] = {0};
+  float worst[ALERTS] = {NAN, NAN, NAN, NAN};
   AlertRow done[3];  // เรื่องที่จบแล้ว ใหม่สุดก่อน
 
-  static float valueOf(const State &s, int k) { return s.v[k == A_WATER ? WATER : k == A_SOIL ? SOIL : TEMP]; }
+  static float valueOf(const State &s, int k) {
+    if (k == A_PROBE) return s.probeOpen ? 0 : 1;
+    return s.v[k == A_WATER ? WATER : k == A_SOIL ? SOIL : TEMP]; }
   void feed(const State &s) {
     for (int k = 0; k < ALERTS; k++) {
       const float v = valueOf(s, k);
       if (isnan(v)) { on[k] = false; continue; }  // เซ็นเซอร์หลุด: ไม่ค้างคำเตือนเก่า
-      const bool bad = k == A_WATER ? v < 15 : k == A_SOIL ? v < 25 : v >= 38;
-      const bool good = k == A_WATER ? v >= 20 : k == A_SOIL ? v >= 30 : v <= 37;
+      const bool bad = k == A_WATER ? v < 15 : k == A_PROBE ? v < 0.5f : k == A_SOIL ? v < 25 : v >= 38;
+      const bool good = k == A_WATER ? v >= 20 : k == A_PROBE ? v >= 0.5f : k == A_SOIL ? v >= 30 : v <= 37;
       if (!on[k] && bad) { on[k] = true; since[k] = s.epoch; worst[k] = v; }
       else if (on[k] && good) {
         on[k] = false;
@@ -153,7 +156,7 @@ struct Alerts {
       if (on[k] && (k == A_HOT ? v > worst[k] : v < worst[k])) worst[k] = v;
     }
   }
-  int count() const { return on[0] + on[1] + on[2]; }
+  int count() const { int n = 0; for (bool b : on) n += b; return n; }
   int first() const { for (int k = 0; k < ALERTS; k++) if (on[k]) return k; return -1; }
 };
 
@@ -255,6 +258,7 @@ inline Strip stripOf(const State &s, const Alerts &a) {
   Strip r{};
   r.alert = a.first();
   if (r.alert == A_WATER) { snprintf(r.text, sizeof(r.text), "น้ำใกล้หมด เติมน้ำก่อน"); snprintf(r.side, sizeof(r.side), "เหลือ %.0f%%", s.v[WATER]); return r; }
+  if (r.alert == A_PROBE) { snprintf(r.text, sizeof(r.text), "เซ็นเซอร์ดินหลุด งดรดน้ำเอง"); return r; }
   if (r.alert == A_SOIL) { snprintf(r.text, sizeof(r.text), "ดินแห้งมาก ควรรดน้ำ"); snprintf(r.side, sizeof(r.side), "ดิน %.0f%%", s.v[SOIL]); return r; }
   if (r.alert == A_HOT) { snprintf(r.text, sizeof(r.text), "อากาศร้อนจัด"); snprintf(r.side, sizeof(r.side), "%.1f°", s.v[TEMP]); return r; }
   const Channel *run = nullptr;

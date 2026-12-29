@@ -1,6 +1,6 @@
 #pragma once
 #include <stdint.h>
-static constexpr char CYD_VERSION[] = "cyd-1";
+static constexpr char CYD_VERSION[] = "cyd-2";
 static constexpr char BOX_PREFIX[] = "SmartFarm-";       // ต้องตรงกับ WIFI_AP_PREFIX ของกล่อง
 static constexpr char BOX_PASSWORD[] = "smartfarm123";   // ต้องตรงกับ WIFI_AP_PASSWORD ของกล่อง
 static constexpr char BOX_URL[] = "http://192.168.4.1";

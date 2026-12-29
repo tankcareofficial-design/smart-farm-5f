@@ -7,7 +7,7 @@ library;
 
 import '../services/cloud_farm_service.dart';
 
-enum AlertKind { offline, emergency, water, soil, hot }
+enum AlertKind { offline, emergency, water, soil, hot, soilSensor }
 
 class AlertPrefs {
   const AlertPrefs({
@@ -25,6 +25,9 @@ class AlertPrefs {
   final double waterMin;
   final double soilMin;
   final double tempMax;
+
+  /// ค่าดินต้องหายต่อเนื่องเท่านี้ก่อน กันช่วงกล่องรีสตาร์ต
+  static const Duration soilLostAfter = Duration(minutes: 5);
 
   static const Duration repeatAfter = Duration(hours: 6);
 
@@ -90,6 +93,9 @@ int alertId(String boxId, AlertKind kind) {
   return h;
 }
 
+String _soilSeen(String id) => '$id|soilSeen';
+String _soilLost(String id) => '$id|soilLost';
+
 /// [thai] ภาษาของข้อความ
 AlertOutcome evaluateAlerts({
   required List<CloudDevice> boxes,
@@ -151,7 +157,28 @@ AlertOutcome evaluateAlerts({
         final key = '${b.id}|${k.name}';
         if (k != AlertKind.offline && memory[key] != null) next[key] = memory[key]!;
       }
+      for (final k in <String>[_soilSeen(b.id), _soilLost(b.id)]) {
+        if (memory[k] != null) next[k] = memory[k]!;
+      }
       continue;
+    }
+    // เคยอ่านค่าดินได้แล้วหายไป = สาย/โพรบหลุด เตือนครั้งเดียวต่อเหตุการณ์
+    if (b.soil != null) {
+      next[_soilSeen(b.id)] = 1;
+    } else if (memory[_soilSeen(b.id)] != null) {
+      final since = memory[_soilLost(b.id)] ?? now.millisecondsSinceEpoch;
+      if (now.millisecondsSinceEpoch - since < AlertPrefs.soilLostAfter.inMilliseconds) {
+        next[_soilSeen(b.id)] = 1;
+        next[_soilLost(b.id)] = since;
+      } else if (prefs.wants(AlertKind.soilSensor)) {
+        out.add(FarmAlert(
+          id: alertId(b.id, AlertKind.soilSensor),
+          kind: AlertKind.soilSensor,
+          title: t('อ่านค่าความชื้นดินไม่ได้', 'Soil sensor stopped reading'),
+          body: t('"${b.name}" งดรดน้ำอัตโนมัติไว้ก่อน ตรวจสายและเสียบโพรบลงดิน',
+              '"${b.name}" paused automatic watering. Check the wire and push the probe into the soil.'),
+        ));
+      }
     }
     check(
       b,
