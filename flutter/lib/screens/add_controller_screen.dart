@@ -303,8 +303,8 @@ class _AddControllerScreenState extends State<AddControllerScreen> {
                   'Could not connect automatically. Open phone Settings > Wi-Fi, choose the box network, then come back.',
                 )
               : _t(
-                  'แอปจะเชื่อมต่อ Wi-Fi ของกล่องให้เอง\nเมื่อโทรศัพท์ถาม ให้กด "เชื่อมต่อ"',
-                  'The app connects to the box for you.\nWhen the phone asks, tap "Connect".',
+                  'แอปจะเชื่อมต่อ Wi-Fi ของกล่องให้เอง\nเมื่อโทรศัพท์ถาม ให้กด "เชื่อมต่อ"\nถ้าเคยล็อก Wi-Fi ของกล่องไว้ ให้กดปุ่ม BOOT ที่กล่อง 1 ครั้งก่อน',
+                  'The app connects to the box for you.\nWhen the phone asks, tap "Connect".\nIf you locked the box Wi-Fi, press BOOT on the box once first.',
                 ),
           middle: [
             const SizedBox(height: 18),

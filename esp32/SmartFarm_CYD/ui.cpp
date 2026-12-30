@@ -335,6 +335,7 @@ void pagerCb(lv_event_t *) { devPage ^= 1; later(); }
 void pickCb(lv_event_t *e) {
   pick = (int)(intptr_t)lv_event_get_user_data(e);
   if (!st.ch[pick].used && !st.ch[pick].on) return;
+  if (!st.ch[pick].on && !strcmp(st.ch[pick].why, "water_low")) { toast("น้ำในถังไม่พอ เติมน้ำก่อน"); return; }
   waitOnMs = 0;
   runTotal = 0;
   go(st.ch[pick].on ? P_RUNNING : P_TIMER);
@@ -835,7 +836,7 @@ void onResult(const Cmd &c, Result res) {
   if (c.type == C_RELEASE) releasing = false;
   if (c.type == C_RELAY) { waitOnMs = 0; go(P_DEVICES); }
   if (c.type == C_HISTORY) return;
-  toast(res == RES_LOCKED ? "กล่องหยุดฉุกเฉินอยู่" : "ส่งคำสั่งไม่สำเร็จ ลองอีกครั้ง");
+  toast(res == RES_LOCKED ? "กล่องหยุดฉุกเฉินอยู่" : res == RES_WATER ? "น้ำในถังไม่พอ เติมน้ำก่อน" : "ส่งคำสั่งไม่สำเร็จ ลองอีกครั้ง");
   later();
 }
 

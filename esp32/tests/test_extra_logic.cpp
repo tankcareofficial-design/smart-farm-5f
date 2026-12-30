@@ -61,6 +61,14 @@ int main() {
   { SoilProbe p; CHECK(p.feed(4095, 4000) == SoilProbe::SUSPECT); CHECK(p.feed(4095, 4000) == SoilProbe::OPEN); }  // หลุดมาตั้งแต่เปิดเครื่อง
   CHECK(SoilProbe::openLevel(3900) == 3840.0f); CHECK(SoilProbe::openLevel(4095) == 4000.0f); CHECK(SoilProbe::openLevel(800) == 4000.0f);
   CHECK(pairOk(28, 25, false, 5)); CHECK(!pairOk(28, 25, true, 5)); CHECK(pairOk(60, 25, true, 5));
+  {
+    WaterGuard g;
+    CHECK(!g.feed(9, 1000)); CHECK(!g.feed(9, 10900)); CHECK(g.feed(9, 11000));          // ต่ำครบ 10 วิ
+    CHECK(g.feed(12, 30000)); CHECK(g.feed(NAN, 40000)); CHECK(g.feed(20, 50000)); CHECK(!g.feed(20, 60000));
+    CHECK(!g.feed(9, 70000)); CHECK(!g.feed(30, 75000)); CHECK(!g.feed(9, 81000)); CHECK(!g.feed(9, 90000));  // น้ำกระเพื่อม
+    WaterGuard n; for (uint32_t t = 0; t < 100000; t += 1000) CHECK(!n.feed(NAN, t));   // ไม่มีเซ็นเซอร์ ไม่ตัด
+    WaterGuard w; w.feed(5, 0xFFFFFFF0u); CHECK(w.feed(5, 10000 - 16));                  // millis ล้นรอบ
+  }
   if (fails == 0) printf("test_extra_logic PASS\n");
   return fails ? 1 : 0;
 }

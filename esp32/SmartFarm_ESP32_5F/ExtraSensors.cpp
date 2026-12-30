@@ -10,6 +10,8 @@ Preferences *g_prefs = nullptr;
 float g_soilDry = SOIL_ADC_DRY, g_soilWet = SOIL_ADC_WET;
 bool g_drySet = false, g_wetSet = false;
 extra::SoilProbe g_probe;
+extra::WaterGuard g_guard;
+bool g_guardOn = true;
 float g_tankEmpty = 100.0f, g_tankFull = 25.0f;
 bool g_emptySet = false, g_fullSet = false;
 
@@ -84,6 +86,7 @@ void begin(Preferences &prefs) {
   g_tankFull = prefs.getFloat("tk_f", 25.0f);
   g_emptySet = prefs.isKey("tk_e");
   g_fullSet = prefs.isKey("tk_f");
+  g_guardOn = prefs.getBool("wg_on", true);
   if (SOIL_SENSOR_ADC_PIN >= 0) {
     analogSetPinAttenuation(SOIL_SENSOR_ADC_PIN, ADC_11db);
     pinMode(SOIL_SENSOR_ADC_PIN, INPUT);
@@ -101,6 +104,7 @@ void update(float airTempC) {
   const uint32_t now = millis();
   if (now - g_lastMs < 1000) return;
   g_lastMs = now;
+  g_guard.feed(waterPercent(), now);
   pingWater(airTempC);  // 1 ครั้ง/วินาที (บล็อกไม่เกิน 30 ms)
   if (now - g_lastSlowMs < 3000) return;
   g_lastSlowMs = now;
@@ -121,6 +125,7 @@ float waterPercent() {
   if (millis() - g_distLastGoodMs > 10000UL || isnan(g_distMed)) return NAN;
   return extra::waterPercent(g_distMed, g_tankEmpty, g_tankFull);
 }
+bool waterLow() { return g_guardOn && g_guard.low(); }
 float lux() { return g_lux; }
 float busVolts() { return g_vbus; }
 
@@ -148,6 +153,8 @@ void writeJson(JsonObject out) {
   putF(w, "pct", waterPercent());
   w["emptyCm"] = (int)g_tankEmpty;
   w["fullCm"] = (int)g_tankFull;
+  w["guard"] = g_guardOn;
+  w["pumpCut"] = waterLow();
   w["emptySet"] = g_emptySet;
   w["fullSet"] = g_fullSet;
   w["calibrated"] = g_emptySet && g_fullSet;
@@ -161,6 +168,12 @@ void writeJson(JsonObject out) {
 
 bool calibrate(const String &what, String &error) {
   if (!g_prefs) { error = "not_ready"; return false; }
+  if (what == "guard_on" || what == "guard_off") {
+    g_guardOn = what == "guard_on";
+    g_guard.reset();  // เริ่มวัดใหม่
+    g_prefs->putBool("wg_on", g_guardOn);
+    return true;
+  }
   if (what == "soil_dry" || what == "soil_wet") {
     if (!g_soilPresent) { error = "no_soil_reading"; return false; }
     const bool dry = what == "soil_dry";
@@ -180,6 +193,7 @@ bool calibrate(const String &what, String &error) {
     if ((empty ? g_fullSet : g_emptySet) && !(e > f + 5.0f)) { error = "empty_must_be_farther_than_full"; return false; }
     if (empty) { g_tankEmpty = e; g_emptySet = true; } else { g_tankFull = f; g_fullSet = true; }
     g_prefs->putFloat(empty ? "tk_e" : "tk_f", g_distMed);
+    g_guard.reset();
     return true;
   }
   error = "bad_target";

@@ -10,6 +10,7 @@ void begin(Preferences &prefs);
 void update(float airTempC);  // เรียกใน loop (ภายในจำกัดความถี่)
 float soilPercent();          // NAN ถ้าไม่ต่อ
 bool soilProbeOpen();         // โมดูลต่ออยู่แต่โพรบหลุด/อยู่ในอากาศ (soilPercent เป็น NAN)
+bool waterLow();              // น้ำในถังหมด ต้องตัดปั๊ม (ปิดระบบนี้ได้ที่หน้าทดสอบเซ็นเซอร์)
 float waterPercent();         // NAN ถ้าไม่ต่อ/อ่านไม่ได้/ยังไม่คาลิเบรตถังครบ 2 จุด
 float lux();
 float busVolts();

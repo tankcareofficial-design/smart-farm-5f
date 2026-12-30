@@ -148,6 +148,13 @@ int main(int argc, char **argv) {
   ui::open(ui::P_SHOW); run(20); shot(dir, "show_low");
   farm::State back = good; feed(back); ui::open(ui::P_ALERTS); run(20); shot(dir, "alerts_done");
 
+  // น้ำหมด: แตะปั๊มแล้วบอกเหตุผล ไม่ส่งคำสั่ง
+  farm::State wl = good; wl.v[farm::WATER] = 7; strcpy(wl.ch[0].why, "water_low");
+  feed(wl); ui::open(ui::P_DEVICES); sent.clear(); tap(60, 90);
+  CHECK(ui::page() == ui::P_DEVICES && sent.empty()); shot(dir, "water_low");
+  run(4000); ui::open(ui::P_TIMER, 0); tap(160, 90); ui::onResult(sent[0], ui::RES_WATER); run(250);
+  CHECK(ui::page() == ui::P_DEVICES); shot(dir, "water_refused"); run(4000);
+
   // โพรบดินหลุด -> เสียบกลับ
   farm::State pb = load(R"({"ok":true,"em":false,"t":1798364460,"net":true,"probe":"open","s":{"temp":31,"hum":61,"water":72},"ch":[{"n":"รดน้ำผักบุ้ง","ty":"valve","on":false,"m":"sensor","cm":"soil_moisture","co":"<","cv":30,"w":"sensor_unavailable:soil_moisture"},{"on":false},{"on":false},{"on":false},)" CH_REST "}");
   CHECK(pb.probeOpen); feed(pb);

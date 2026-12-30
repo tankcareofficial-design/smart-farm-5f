@@ -87,6 +87,9 @@ class ScheduleAutomationEngine {
   uint32_t controlledRelayMask() const;
   uint32_t runningRelayMask() const;
   // ช่องที่ผู้ใช้สั่งเปิด/ปิดเองอยู่ (มีเวลาหมดอายุ) ตารางไม่ไปเปลี่ยนรีเลย์ช่วงนั้น
+  // ช่องปั๊ม/พ่นหมอกทั้งหมด และช่องที่ถูกตัดเพราะน้ำหมด
+  uint32_t pumpMask() const;
+  void setBlockedMask(uint32_t mask) { _blockedMask = mask; }
   void setOverrideMasks(uint32_t onMask, uint32_t offMask) { _overrideOnMask = onMask; _overrideOffMask = offMask; }
   bool storageOk() const { return _storageOk; }
   int findDeviceIndex(const String &deviceId) const { return findDevice(deviceId); }
@@ -95,7 +98,7 @@ class ScheduleAutomationEngine {
  private:
   Preferences *_prefs=nullptr; ClockService *_clock=nullptr; RelayManager *_relays=nullptr; EventLog *_events=nullptr; StateManager *_state=nullptr;
   ScheduleRule _rules[MAX_SCHEDULE_RULES]; size_t _count=0; uint32_t _revision=1; bool _loading=false; uint32_t _quarantinedRelayMask=0;
-  uint32_t _overrideOnMask=0, _overrideOffMask=0; bool _storageOk=true; uint32_t _lastEvalMs=0;
+  uint32_t _overrideOnMask=0, _overrideOffMask=0, _blockedMask=0; bool _storageOk=true; uint32_t _lastEvalMs=0;
   int find(const String &id) const; int findDevice(const String &deviceId) const;
   bool execute(ScheduleRule &r, bool emergency, String &error, bool testRun=false);
   bool validate(const ScheduleRule &r, String &error) const;

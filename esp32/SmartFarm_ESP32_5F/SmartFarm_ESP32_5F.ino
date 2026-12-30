@@ -24,6 +24,8 @@
 #include "ScheduleAutomationEngine.h"
 #include "SystemHealthManager.h"
 #include "RobustLogic.h"
+#include "PumpGuard.h"
+#include <esp_ota_ops.h>
 #include <esp_task_wdt.h>
 
 Preferences preferences;
@@ -136,8 +138,28 @@ static void runCloudCommand() {
     CloudReporter::reportResult(cmd.id, false, "emergency");
     return;
   }
+  if (cmd.on && relayManager.blocked(cmd.channel)) {
+    CloudReporter::reportResult(cmd.id, false, "water_low");
+    return;
+  }
   const bool ok = automationEngine.setManualRelay(cmd.channel, cmd.on, cmd.seconds, protocol);
   CloudReporter::reportResult(cmd.id, ok, ok ? "ok" : "failed");
+}
+
+// ---- อัปเดตแล้วพังต้องกลับรุ่นเดิมเอง ----
+// เฟิร์มแวร์ที่เพิ่งลงทาง OTA อยู่ในสถานะ "รอพิสูจน์": ถ้ารีสตาร์ต/ค้างก่อนครบเวลา บูตโหลดเดอร์ย้อนรุ่นให้
+extern "C" bool verifyRollbackLater() { return true; }  // ไม่ให้ Arduino ยืนยันแทนตั้งแต่บูต
+
+static void confirmFirmware() {
+  static bool done = false;
+  if (done || millis() < 90000UL) return;  // ยาวกว่า watchdog 60 วินาที
+  if (ESP.getFreeHeap() < 30000 || !scheduleAutomationEngine.storageOk()) return;
+  done = true;
+  esp_ota_img_states_t state;
+  if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY) {
+    esp_ota_mark_app_valid_cancel_rollback();
+    eventLog.add("system", "New firmware confirmed");
+  }
 }
 
 void setup() {
@@ -198,6 +220,7 @@ void setup() {
   Serial.println("Automation Engine: READY");
   Serial.println("Serial JSON and HTTP API ready.");
   eventLog.add("system", "Controller started");
+  if (esp_ota_get_last_invalid_partition() != nullptr) eventLog.add("system", "Previous update failed; rolled back");
   protocol.sendSystemReady();
 
   // โปรแกรมค้างเกิน 60 วินาที รีสตาร์ตเอง (รีเลย์ทุกช่องกลับไปปิดก่อนเสมอ)
@@ -218,6 +241,10 @@ void loop() {
   automationEngine.setAutomationControlledMask(scheduleAutomationEngine.controlledRelayMask());
   automationEngine.setAutomationRunningMask(scheduleAutomationEngine.runningRelayMask());
   automationEngine.updateOverrides(protocol);
+  uint32_t waterChannels = BrainController::configuredMask();
+  if (MistController::configuredChannel() >= 0) waterChannels |= 1UL << MistController::configuredChannel();
+  pumpguard::enforce(ExtraSensors::waterLow(), waterChannels, relayManager, automationEngine,
+                     scheduleAutomationEngine, eventLog, protocol);
   scheduleAutomationEngine.setOverrideMasks(automationEngine.overrideOnMask(), automationEngine.overrideOffMask());
   scheduleAutomationEngine.update(wifiTransport.emergencyLatched());
   systemHealthManager.update(wifiTransport.emergencyLatched());
@@ -232,6 +259,7 @@ void loop() {
                           MistController::configuredChannel(), WeatherService::rainProb3h());
   enforceRelayOwnership();
   recoverI2cBus();
+  confirmFirmware();
   {
     uint8_t mask = 0;
     for (size_t i = 0; i < RELAY_COUNT && i < 8; ++i) if (relayManager.get(i)) mask |= (uint8_t)(1U << i);

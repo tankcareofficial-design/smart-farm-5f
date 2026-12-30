@@ -22,6 +22,8 @@ volatile uint32_t lastOk = 0;  // เวลาที่กล่องตอบ�
 volatile bool online = false, searching = true, wantForget = false;
 Preferences prefs;
 String key, boxSsid;
+String apPassword;         // รหัสประจำกล่อง (ได้จากกล่องเมื่อจับคู่แล้วและกล่องล็อก Wi-Fi)
+bool lastWasPrivate = false;  // ครั้งล่าสุดต่อได้ด้วยรหัสไหน ลองอันนั้นก่อน
 
 int request(const char *method, const char *path, const String &body, JsonDocument *out) {
   NetworkClient client;
@@ -46,6 +48,8 @@ bool pollState() {
   if (request("GET", "/api/v3/display", "", &doc) != 200) return false;
   static farm::State s;
   if (!farm::parseState(doc, s)) return false;
+  const char *ap = doc["ap"] | "";
+  if (strlen(ap) >= 8 && apPassword != ap) { apPassword = ap; prefs.putString("ap", apPassword); }
   xSemaphoreTake(lock, portMAX_DELAY);
   state = s;
   newState = true;
@@ -59,7 +63,7 @@ void post(MsgType t, const ui::Cmd &c, ui::Result r) {
 }
 
 ui::Result resultOf(int code) {
-  return code == 200 ? ui::RES_OK : code == 401 || code == 403 ? ui::RES_NEED_PAIR : code == 423 ? ui::RES_LOCKED : ui::RES_FAILED;
+  return code == 200 ? ui::RES_OK : code == 401 || code == 403 ? ui::RES_NEED_PAIR : code == 423 ? ui::RES_LOCKED : code == 409 ? ui::RES_WATER : ui::RES_FAILED;
 }
 
 bool tryPair() {
@@ -91,13 +95,20 @@ bool joinBox(bool anyBox) {
   memcpy(bssid, WiFi.BSSID(pick), 6);
   const int channel = WiFi.channel(pick);
   WiFi.scanDelete();
-  WiFi.begin(ssid.c_str(), BOX_PASSWORD, channel, bssid);
-  const uint32_t from = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - from < 10000) vTaskDelay(pdMS_TO_TICKS(100));
+  bool joined = false;
+  for (int turn = 0; turn < 2 && !joined; ++turn) {
+    const bool priv = (turn == 0) == lastWasPrivate;
+    if (priv && (apPassword.isEmpty() || ssid != boxSsid)) continue;
+    WiFi.begin(ssid.c_str(), priv ? apPassword.c_str() : BOX_PASSWORD, channel, bssid);
+    const uint32_t from = millis();
+    while (WiFi.status() != WL_CONNECTED && WiFi.status() != WL_CONNECT_FAILED && millis() - from < 7000) vTaskDelay(pdMS_TO_TICKS(100));
+    joined = WiFi.status() == WL_CONNECTED;
+    if (joined) lastWasPrivate = priv; else WiFi.disconnect(false, false);
+  }
   if (WiFi.status() != WL_CONNECTED) return false;
   Serial.printf("[link] joined %s\n", ssid.c_str());
   if (ssid != boxSsid) {  // กล่องใหม่: รหัสเดิมใช้ไม่ได้
-    if (boxSsid.length()) { key = ""; prefs.remove("key"); }
+    if (boxSsid.length()) { key = apPassword = ""; prefs.remove("key"); prefs.remove("ap"); }
     boxSsid = ssid;
     prefs.putString("ssid", boxSsid);
   }
@@ -110,7 +121,8 @@ void worker(void *) {
   for (;;) {
     if (wantForget) {
       wantForget = false;
-      key = boxSsid = "";
+      key = boxSsid = apPassword = "";
+      prefs.remove("ap");
       prefs.remove("key");
       prefs.remove("ssid");
       joinNow = true;
@@ -206,6 +218,8 @@ void begin() {
   prefs.begin("cyd-link", false);
   key = prefs.getString("key", "");
   boxSsid = prefs.getString("ssid", "");
+  apPassword = prefs.getString("ap", "");
+  lastWasPrivate = apPassword.length() > 0;
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);

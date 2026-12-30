@@ -169,6 +169,12 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install "$FARMCART_ESP32_CORE"
           arduino-cli lib install "$FARMCART_ARDUINOJSON"
+      - name: Bootloader can roll back a bad update
+        run: |
+          F=$(find ~/.arduino15/packages/esp32/tools -path '*esp32s3/sdkconfig' | head -1)
+          echo "$F"
+          grep -E 'ROLLBACK' "$F"
+          grep -q '^CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$F"
       - name: Compile controller firmware
         run: >-
           arduino-cli compile

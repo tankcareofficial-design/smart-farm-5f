@@ -229,7 +229,8 @@ inline void whyText(const Channel &c, char *out, size_t n) {
     snprintf(out, n, c.mode == M_MANUAL ? "เปิดอยู่" : "ทำงานเองอยู่");
     return;
   }
-  if (!strcmp(c.why, "paused_by_user") || !strcmp(c.why, "manual_off_active")) snprintf(out, n, "พักไว้ เดี๋ยวทำงานเอง");
+  if (!strcmp(c.why, "water_low")) snprintf(out, n, "น้ำไม่พอ เติมน้ำก่อน");
+  else if (!strcmp(c.why, "paused_by_user") || !strcmp(c.why, "manual_off_active")) snprintf(out, n, "พักไว้ เดี๋ยวทำงานเอง");
   else if (!strcmp(c.why, "clock_invalid")) snprintf(out, n, "นาฬิกากล่องยังไม่ตรง");
   else if (!strncmp(c.why, "sensor_unavailable", 18)) snprintf(out, n, "อ่านเซ็นเซอร์ไม่ได้");
   else if (!strcmp(c.why, "soil_not_rising")) snprintf(out, n, "ตรวจปั๊มกับน้ำในถัง");

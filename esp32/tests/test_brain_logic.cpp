@@ -60,6 +60,10 @@ int main() {
     for (; t < 9 * 3600; t += 5) { d = l.step(c, base(40), t); if (d.changed && d.action == Action::Watering) waters++; }
     CHECK(waters == 4);
     l.userChanged(); d = l.step(c, base(40), t); CHECK(d.action != Action::CheckPump); }
+  // น้ำในถังหมดกลางรอบ: หยุดทันที ไม่นับเป็นรอบที่รดไม่ได้ผล เติมน้ำแล้วรดต่อได้เลยไม่ต้องรอซึม
+  { Logic l; Config c = on(true); CHECK(l.step(c, base(40), 0).relayOn); Input w = base(40); w.waterLow = true;
+    Decision d = l.step(c, w, 5); CHECK(d.action == Action::HoldWater && !d.relayOn); d = l.step(c, w, 7200); CHECK(!d.relayOn);
+    CHECK(l.step(c, base(40), 7205).relayOn); }
   if (fails == 0) printf("test_brain_logic PASS\n");
   return fails ? 1 : 0;
 }

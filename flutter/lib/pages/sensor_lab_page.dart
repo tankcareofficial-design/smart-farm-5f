@@ -97,6 +97,17 @@ class _SensorLabPageState extends State<SensorLabPage> {
     }
   }
 
+  Future<void> _setGuard(bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = _t('บันทึกไม่ได้ ลองอีกครั้ง', 'Could not save. Try again.');
+    try {
+      final s = await widget.controller.http.calibrateSensor(on ? 'guard_on' : 'guard_off');
+      if (mounted) setState(() => _s = s);
+    } on Esp32HttpException {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
+  }
+
   /// การ์ดเซ็นเซอร์ 1 ตัว: ไอคอนสี + ชื่อ + ป้ายสถานะ, ค่าตัวใหญ่, รายละเอียด
   /// ถ้าไม่พบ: บอกว่าต่อที่ขาไหน แทนปุ่มที่กดไม่ได้
   Widget _sensor({
@@ -291,6 +302,27 @@ class _SensorLabPageState extends State<SensorLabPage> {
               ],
               delay: 80,
             ),
+            if (water['guard'] is bool)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Panel(
+                  child: SwitchListTile.adaptive(
+                    key: const Key('water_guard'),
+                    contentPadding: EdgeInsets.zero,
+                    value: water['guard'] == true,
+                    onChanged: _setGuard,
+                    title: Text(_t('ตัดปั๊มเมื่อน้ำหมด', 'Stop the pump when the tank is low'),
+                        style: TextStyle(color: context.titleColor, fontWeight: FontWeight.w800)),
+                    subtitle: Text(
+                        water['pumpCut'] == true
+                            ? _t('ตัดอยู่ตอนนี้ เติมน้ำเกิน 15% แล้วใช้ได้เอง', 'Off now. Refill above 15% to use it again')
+                            : water['calibrated'] == true
+                                ? _t('ต่ำกว่า 10% ปั๊มและพ่นหมอกจะหยุด', 'Pump and misting stop below 10%')
+                                : _t('เริ่มทำงานเมื่อตั้งถังว่างและถังเต็มครบ', 'Works after both tank points are set'),
+                        style: TextStyle(color: water['pumpCut'] == true ? kRose : context.mutedColor)),
+                  ),
+                ),
+              ),
             _sensor(
               icon: AppIcons.sun,
               color: kSun,

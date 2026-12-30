@@ -19,6 +19,9 @@ class RelayManager {
   // คืนสถานะช่องที่ผู้ใช้สั่งเปิดไว้ก่อนไฟดับ คืน mask ของช่องที่เปิดกลับ
   uint32_t restorePersistedManualState(uint32_t excludedChannelsMask);
   void clearPersistedChannel(size_t channel);
+  // ช่องที่ห้ามเปิด (เช่น ปั๊มตอนน้ำหมด): ปิดทันทีและปฏิเสธคำสั่งเปิดทุกทาง
+  void setBlocked(uint32_t mask);
+  bool blocked(size_t channel) const { return channel < RELAY_COUNT && (_blockedMask & (1UL << channel)) != 0; }
   bool toggle(size_t channel);
   bool get(size_t channel) const;
   size_t count() const;
@@ -29,6 +32,7 @@ class RelayManager {
   Preferences *_preferences = nullptr;
   uint32_t _persistedMask = 0;
   uint32_t _manualMask = 0;  // ช่องที่เปิดด้วยคำสั่งผู้ใช้ (ไม่รวมตาราง/AI/พ่นหมอก)
+  uint32_t _blockedMask = 0;
   bool _hasPersistedState = false;
 
   void applyHardware(size_t channel);

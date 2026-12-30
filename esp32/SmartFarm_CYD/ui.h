@@ -7,7 +7,7 @@ namespace ui {
 
 enum CmdType : uint8_t { C_RELAY, C_STOP, C_RELEASE, C_HISTORY, C_RETRY, C_PAIR, C_PAIR_CANCEL };
 struct Cmd { CmdType type; uint8_t ch; bool on; uint32_t seconds; };
-enum Result : uint8_t { RES_OK, RES_NEED_PAIR, RES_LOCKED, RES_FAILED };
+enum Result : uint8_t { RES_OK, RES_NEED_PAIR, RES_LOCKED, RES_WATER, RES_FAILED };
 
 struct Settings { uint8_t bright = 80; bool night = false; };
 struct Host {

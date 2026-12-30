@@ -39,6 +39,8 @@ class WiFiTransport {
   ClockService *_clockService = nullptr;
   ScheduleAutomationEngine *_scheduleAutomationEngine = nullptr;
   SystemHealthManager *_systemHealthManager = nullptr;
+  bool _apSetup = true;
+  uint32_t _apChangeMs = 0;
   bool _emergencyLatched = false;
   uint32_t _lastStationRetryMs = 0;
   uint8_t _stationAttempts = 0;
@@ -93,6 +95,8 @@ class WiFiTransport {
   void handleDeviceEvaluate();
   void handleDeviceDelete();
   void handleRuntime();
+  void handleAp();
+  void updateAccessPoint();
   void handleDisplay();
   void handleHistory();
   void handleLogInfo();

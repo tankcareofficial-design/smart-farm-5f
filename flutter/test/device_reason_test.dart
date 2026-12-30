@@ -24,5 +24,7 @@ void main() {
   test('command errors tell the user what to do', () {
     expect(commandErrorText('สั่งรีเลย์ไม่สำเร็จ: TimeoutException after 0:00:35', thai: true), isNot(contains('Exception')));
     expect(commandErrorText('x (pair_required)', thai: true), contains('BOOT'));
+    expect(commandErrorText('Tank is low (water_low). Refill it', thai: true), contains('เติมน้ำ'));
+    expect(deviceReasonText('water_low', thai: true), contains('เติมน้ำ'));
   });
 }

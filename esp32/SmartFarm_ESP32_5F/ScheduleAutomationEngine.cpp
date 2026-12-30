@@ -152,6 +152,7 @@ DecisionResult ScheduleAutomationEngine::decide(const ScheduleRule&r,bool emerge
   auto add=[&](const String&x){if(d.reasonCount<MAX_DECISION_REASONS)d.reasons[d.reasonCount++]=x;if(d.primaryReason.isEmpty())d.primaryReason=x;};
   if(emergency){d.state=DeviceRuntimeState::BLOCKED;add("emergency_latched");return d;}
   if(!r.enabled){d.state=DeviceRuntimeState::BLOCKED;add("rule_disabled");return d;}
+  if(_blockedMask&(1UL<<r.relayChannel)){d.state=DeviceRuntimeState::BLOCKED;add("water_low");return d;}
 
   const bool clockReady=_clock&&_clock->snapshot().valid;
   const uint32_t nowEpoch=clockReady?_clock->epochLocal():0;
@@ -261,6 +262,7 @@ void ScheduleAutomationEngine::update(bool emergency){
 
     if(r.offAtMs){
       if(emergency){stopRule(r,"stopped_emergency");continue;}
+      if(_blockedMask&(1UL<<r.relayChannel)){stopRule(r,"stopped_water_low");r.soilGuard.reset();_revision++;continue;}  // น้ำหมด ไม่ใช่ความผิดของดิน
       bool thresholdStop=false;
       for(uint8_t n=0;n<r.conditionCount;n++)if(stopThresholdReached(r.conditions[n])){thresholdStop=true;break;}
       if(thresholdStop){r.soilGuard.reset();stopRule(r,"sensor_stop_threshold_reached");_revision++;if(persistRuns(r))save();continue;}
@@ -300,6 +302,7 @@ bool ScheduleAutomationEngine::requestDevice(const String&deviceId,bool on,bool 
   if(!on){if(r.offAtMs)stopRule(r,"manual_stop",true);else if(r.conditionCount>0){r.userPaused=true;r.userPausedAtMs=millis();_relays->setTransient(r.relayChannel,false);}r.requestedOn=false;r.forceOverride=false;r.runtimeState=DeviceRuntimeState::OFF;r.waitingReason="";_revision++;save();result.allowed=true;result.state=DeviceRuntimeState::OFF;result.primaryReason="stopped";return true;}
   r.userPaused=false;r.soilGuard.reset();
   r.requestedOn=true;r.forceOverride=force;r.overrideUntilEpoch=force&&seconds>0&&_clock&&_clock->snapshot().valid?_clock->epochLocal()+seconds:0;result=decide(r,emergency);r.runtimeState=result.state;r.waitingReason=result.allowed?"":result.primaryReason;
+  if(result.primaryReason=="water_low"){r.requestedOn=false;r.forceOverride=false;}  // ไม่ค้างคำสั่งไว้เปิดเองตอนเติมน้ำ
   if(result.allowed){String err;if(!execute(r,emergency,err)){result.allowed=false;result.primaryReason=err;}}
   _events->add(force?"override":"request",result.primaryReason,deviceId,r.relayChannel);_revision++;save();return true;
 }
@@ -366,7 +369,13 @@ bool ScheduleAutomationEngine::test(const String&id,bool emergency,String&error)
 bool ScheduleAutomationEngine::nextRunIso(const ScheduleRule&r,char*buffer,size_t size)const{if(!_clock||!buffer||size<20||!r.enabled||!r.scheduleEnabled||!_clock->snapshot().valid)return false;int32_t best=-1;for(uint8_t d=1;d<=7;d++)if(r.dayMask&(1<<(d-1))){int32_t sec=_clock->secondsUntil(d,r.hour,r.minute);if(sec>=0&&(best<0||sec<best))best=sec;}if(best<0)return false;uint32_t target=_clock->epochLocal()+best,days=target/86400UL,rem=target%86400UL;uint16_t y=1970;while(true){uint16_t dy=((y%4==0&&y%100!=0)||y%400==0)?366:365;if(days<dy)break;days-=dy;y++;}uint8_t m=1;while(true){uint8_t dm=(m==2?(((y%4==0&&y%100!=0)||y%400==0)?29:28):(m==4||m==6||m==9||m==11?30:31));if(days<dm)break;days-=dm;m++;}snprintf(buffer,size,"%04u-%02u-%02uT%02u:%02u:%02u",y,m,(unsigned)(days+1),(unsigned)(rem/3600),(unsigned)((rem%3600)/60),(unsigned)(rem%60));return true;}
 
 void ScheduleAutomationEngine::writeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["id"]=r.id;o["name"]=r.name;o["deviceId"]=r.deviceId;o["deviceType"]=r.deviceType;o["controlMode"]=r.controlMode;o["enabled"]=r.enabled;o["priority"]=r.priority;o["conditionLogic"]=r.conditionLogic;JsonObject s=o["trigger"]["schedule"].to<JsonObject>();s["enabled"]=r.scheduleEnabled;s["hour"]=r.hour;s["minute"]=r.minute;s["endHour"]=r.endHour;s["endMinute"]=r.endMinute;s["mode"]=r.useTimeWindow?"window":"at";JsonArray ds=s["daysOfWeek"].to<JsonArray>();for(int d=1;d<=7;d++)if(r.dayMask&(1<<(d-1)))ds.add(d);JsonArray cs=o["conditions"].to<JsonArray>();for(uint8_t n=0;n<r.conditionCount;n++){const auto&c=r.conditions[n];JsonObject x=cs.add<JsonObject>();x["type"]=c.type;x["sensorId"]=c.sensorId;x["metric"]=c.metric;x["operator"]=c.op;x["value"]=c.value;if(!isnan(c.valueHigh))x["valueHigh"]=c.valueHigh;}JsonObject ac=o["actions"].to<JsonArray>().add<JsonObject>();ac["type"]="relay_pulse";ac["relayChannel"]=r.relayChannel;ac["durationSeconds"]=r.durationSeconds;JsonObject sf=o["safety"].to<JsonObject>();sf["maxRuntimeSeconds"]=r.maxRuntimeSeconds;sf["cooldownSeconds"]=r.cooldownSeconds;o["runtimeState"]=stateName(r.runtimeState);o["requestedOn"]=r.requestedOn;o["running"]=r.offAtMs!=0;o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["lastResult"]=r.lastResult;o["lastExecutionKey"]=r.lastExecutionKey;char next[24];if(nextRunIso(r,next,sizeof(next)))o["nextRunAt"]=next;else o["nextRunAt"]=nullptr;}}
-void ScheduleAutomationEngine::writeRuntimeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["deviceId"]=r.deviceId;o["ruleId"]=r.id;o["relayChannel"]=r.relayChannel;o["requestedState"]=r.requestedOn?"on":"off";o["actualRelayState"]=_relays&&_relays->get(r.relayChannel)?"on":"off";o["runtimeState"]=stateName(r.runtimeState);o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["pausedSeconds"]=r.userPaused&&!robust::elapsed(r.userPausedAtMs,millis(),robust::USER_PAUSE_MS)?(robust::USER_PAUSE_MS-(uint32_t)(millis()-r.userPausedAtMs))/1000UL:0;o["lastResult"]=r.lastResult;o["remainingSeconds"]=r.offAtMs&&((int32_t)(r.offAtMs-millis())>0)?(r.offAtMs-millis())/1000UL:0;}}
+void ScheduleAutomationEngine::writeRuntimeJson(JsonArray a)const{for(size_t i=0;i<_count;i++){const auto&r=_rules[i];JsonObject o=a.add<JsonObject>();o["deviceId"]=r.deviceId;o["ruleId"]=r.id;o["relayChannel"]=r.relayChannel;o["requestedState"]=r.requestedOn?"on":"off";o["actualRelayState"]=_relays&&_relays->get(r.relayChannel)?"on":"off";o["runtimeState"]=stateName(r.runtimeState);if(_blockedMask&(1UL<<r.relayChannel))o["waitingReason"]="water_low";else o["waitingReason"]=r.waitingReason;o["activeReason"]=r.activeReason;o["pausedSeconds"]=r.userPaused&&!robust::elapsed(r.userPausedAtMs,millis(),robust::USER_PAUSE_MS)?(robust::USER_PAUSE_MS-(uint32_t)(millis()-r.userPausedAtMs))/1000UL:0;o["lastResult"]=r.lastResult;o["remainingSeconds"]=r.offAtMs&&((int32_t)(r.offAtMs-millis())>0)?(r.offAtMs-millis())/1000UL:0;}}
+uint32_t ScheduleAutomationEngine::pumpMask() const {
+  uint32_t mask = 0;
+  for (size_t i = 0; i < _count; i++)
+    if (_rules[i].deviceType == "pump" || _rules[i].deviceType == "fogger") mask |= 1UL << _rules[i].relayChannel;
+  return mask;
+}
 void ScheduleAutomationEngine::fillDisplayJson(JsonArray channels) const {
   for (size_t i = 0; i < _count; i++) {
     const ScheduleRule &r = _rules[i];
@@ -383,7 +392,7 @@ void ScheduleAutomationEngine::fillDisplayJson(JsonArray channels) const {
       o["co"] = r.conditions[0].op;
       if (!isnan(r.conditions[0].value)) o["cv"] = r.conditions[0].value;
     }
-    if (r.waitingReason.length()) o["w"] = r.waitingReason; else o.remove("w");
+    if (_blockedMask & (1UL << r.relayChannel)) o["w"] = "water_low"; else if (r.waitingReason.length()) o["w"] = r.waitingReason; else o.remove("w");
     if (!sensor && r.offAtMs && (int32_t)(r.offAtMs - millis()) > 0 && o["left"].isNull())
       o["left"] = (r.offAtMs - millis()) / 1000UL;
   }

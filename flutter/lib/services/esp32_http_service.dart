@@ -189,6 +189,10 @@ class Esp32HttpService {
   Future<Map<String, dynamic>> calibrateSensor(String what) =>
       _postJson('/api/v3/sensors/cal', <String, dynamic>{'what': what});
 
+  /// Wi-Fi ของกล่อง (ต้องอยู่บ้านเดียวกับกล่อง) lock = null คือดูสถานะอย่างเดียว
+  Future<Map<String, dynamic>> boxAccessPoint({bool? lock}) =>
+      _postJson('/api/v3/ap', <String, dynamic>{'lock': ?lock});
+
   // โหมดพ่นหมอก (GET = สถานะ+ค่าตั้ง, POST = ส่งเฉพาะฟิลด์ที่เปลี่ยน)
   Future<Map<String, dynamic>> getMist() => _getJson('/api/v3/mist');
 

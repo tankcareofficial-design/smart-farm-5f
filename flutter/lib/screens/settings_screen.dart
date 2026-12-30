@@ -9,6 +9,7 @@ import '../models/controller_candidate.dart';
 import '../pages/esp32_controller_page.dart';
 import '../pages/farm_log_page.dart';
 import '../pages/mist_page.dart';
+import '../pages/box_wifi_lock_page.dart';
 import '../pages/sensor_lab_page.dart';
 import '../stores/settings_store.dart';
 import '../stores/device_store.dart';
@@ -190,6 +191,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: t('ทดสอบเซ็นเซอร์', 'Sensor test'),
                 subtitle: t('ค่าสดและคาลิเบรต ดิน ระดับน้ำ แสง แรงดัน', 'Live values and calibration'),
                 onTap: () => _push(SensorLabPage(controller: c)),
+              ),
+              MenuRow(
+                icon: AppIcons.lock,
+                color: kForest,
+                title: t('ล็อก Wi-Fi ของกล่อง', 'Lock the box Wi-Fi'),
+                subtitle: t('กันคนอื่นต่อเข้ากล่องของคุณ', 'Keep others off your box'),
+                onTap: () => _push(BoxWifiLockPage(controller: c)),
               ),
               MenuRow(
                 icon: AppIcons.database,

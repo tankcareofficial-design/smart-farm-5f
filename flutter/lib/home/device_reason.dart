@@ -44,6 +44,7 @@ String deviceReasonText(String code, {required bool thai}) {
   return switch (c) {
     'paused_by_user' => t('คุณกดปิดไว้ · กลับมาทำงานเองใน 30 นาที', 'You switched it off · resumes within 30 min'),
     'manual_off_active' => t('คุณกดปิดไว้ · กลับมาทำงานเองใน 5 นาที', 'You switched it off · resumes within 5 min'),
+    'water_low' => t('น้ำในถังไม่พอ ตัดปั๊มไว้ก่อน · เติมน้ำแล้วใช้ได้เอง', 'Tank is low; pump is off · refill to use it again'),
     'soil_not_rising' => t('รดแล้วดินไม่ชื้นขึ้น พักไว้ก่อน · ตรวจปั๊ม น้ำ และเซ็นเซอร์ดิน',
         'Soil is not getting wetter; paused · check pump, water and sensor'),
     'outside_time_condition' => t('ยังไม่ถึงเวลาที่ตั้งไว้', 'Outside the set time'),
@@ -81,6 +82,9 @@ String commandErrorText(String raw, {required bool thai}) {
   }
   if (raw.contains('emergency_latched') || raw.contains('Emergency stop is active')) {
     return t('หยุดฉุกเฉินอยู่ ต้องปลดล็อกก่อนจึงเปิดอุปกรณ์ได้', 'Emergency stop is on. Release it first.');
+  }
+  if (raw.contains('water_low')) {
+    return t('น้ำในถังไม่พอ เติมน้ำก่อนเปิดปั๊ม', 'Tank is low. Refill it before running the pump.');
   }
   if (raw.contains('TimeoutException') || raw.contains('expired')) {
     return t('กล่องไม่ตอบกลับ ตรวจไฟและอินเทอร์เน็ตของกล่อง แล้วลองอีกครั้ง',

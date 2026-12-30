@@ -54,6 +54,7 @@ struct Input {
   int rainProb = -1;       // % ฝนใน 3 ชม. ข้างหน้า, -1 = ยังไม่มีพยากรณ์
   bool emergency = false;
   bool manual = false;
+  bool waterLow = false;   // น้ำในถังหมด ห้ามเดินปั๊ม
   bool busy = false;       // ช่องนี้ถูกตารางเวลาหรือพ่นหมอกใช้อยู่
 };
 
@@ -65,6 +66,7 @@ enum class Action : uint8_t {
   HoldRain,   // ถึงจุดแล้วแต่ฝนน่าจะตก
   HoldNight,  // ถึงจุดแล้วแต่เป็นกลางคืน
   Soak,       // เพิ่งรด รอให้น้ำซึม
+  HoldWater,  // น้ำในถังหมด รอเติม
   CheckPump,  // รดหลายรอบแล้วดินไม่ชื้นขึ้น: หยุดรอให้คนตรวจปั๊ม/เซ็นเซอร์
 };
 
@@ -81,6 +83,7 @@ inline const char *actionText(Action a) {
     case Action::HoldRain: return "hold_rain";
     case Action::HoldNight: return "hold_night";
     case Action::Soak: return "soak";
+    case Action::HoldWater: return "water_low";
     case Action::CheckPump: return "check_pump";
   }
   return "?";
@@ -153,6 +156,11 @@ class Logic {
     if (in.emergency) { stop(nowS); d.action = Action::LockEmergency; return d; }
     if (in.manual) { stop(nowS); d.action = Action::LockManual; return d; }
     if (in.busy) { stop(nowS); d.action = Action::LockBusy; return d; }
+    if (in.waterLow) {  // รอบที่ถูกตัดกลางทางไม่นับว่ารดไม่ได้ผล และไม่ต้องรอซึม
+      if (_watering) { _watering = false; _judge = false; _guard.reset(); }
+      d.action = Action::HoldWater;
+      return d;
+    }
     if (isnan(in.soilPct) || in.soilPct < 0.0f || in.soilPct > 100.0f) {
       stop(nowS); d.action = Action::NoSensor; return d;
     }

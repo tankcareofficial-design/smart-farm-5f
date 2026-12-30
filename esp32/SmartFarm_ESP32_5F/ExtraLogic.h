@@ -100,6 +100,27 @@ class SoilProbe {
   bool _dry = false;
 };
 
+// กันปั๊มเดินแห้ง: น้ำต่ำกว่า 10% ต่อเนื่อง 10 วินาที = ตัด, เกิน 15% ต่อเนื่อง 10 วินาที = ใช้ได้อีก
+// อ่านค่าไม่ได้: คงสถานะเดิม (ตัดอยู่ก็ตัดต่อ, ไม่เคยรู้ว่าน้ำหมดก็ไม่ตัด)
+class WaterGuard {
+ public:
+  static constexpr float CUT_PCT = 10.0f, RESUME_PCT = 15.0f;
+  static constexpr uint32_t HOLD_MS = 10000;
+  bool feed(float pct, uint32_t nowMs) {
+    const bool toward = !isnan(pct) && (_low ? pct >= RESUME_PCT : pct < CUT_PCT);
+    if (!toward) { _timing = false; return _low; }
+    if (!_timing) { _timing = true; _since = nowMs; }
+    if ((uint32_t)(nowMs - _since) >= HOLD_MS) { _low = !_low; _timing = false; }
+    return _low;
+  }
+  bool low() const { return _low; }
+  void reset() { _low = _timing = false; }
+
+ private:
+  bool _low = false, _timing = false;
+  uint32_t _since = 0;
+};
+
 // ค่าอ้างอิง 2 จุดของการคาลิเบรต ตั้งทีละจุดได้ เทียบกันเฉพาะเมื่ออีกจุดถูกตั้งจริงแล้ว
 inline bool pairOk(float a, float b, bool otherSet, float minGap) { return !otherSet || fabsf(a - b) >= minGap; }
 

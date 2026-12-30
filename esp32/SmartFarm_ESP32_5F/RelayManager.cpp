@@ -40,7 +40,7 @@ void RelayManager::begin(Preferences &preferences) {
 }
 
 bool RelayManager::set(size_t channel, bool on) {
-  if (channel >= RELAY_COUNT) return false;
+  if (channel >= RELAY_COUNT || (on && blocked(channel))) return false;
   _relays[channel].on = on;
   applyHardware(channel);
   if (on) _manualMask |= (1UL << channel);
@@ -51,7 +51,7 @@ bool RelayManager::set(size_t channel, bool on) {
 
 bool RelayManager::setTransient(size_t channel, bool on, bool *changed) {
   if (changed) *changed = false;
-  if (channel >= RELAY_COUNT) return false;
+  if (channel >= RELAY_COUNT || (on && blocked(channel))) return false;
   if (_relays[channel].on == on) return true;
   _relays[channel].on = on;
   applyHardware(channel);
@@ -76,6 +76,14 @@ void RelayManager::clearPersistedChannel(size_t channel) {
   if (channel >= RELAY_COUNT) return;
   _manualMask &= ~(1UL << channel);
   persistState();
+}
+
+void RelayManager::setBlocked(uint32_t mask) {
+  if (mask == _blockedMask) return;
+  _blockedMask = mask;
+  for (size_t channel = 0; channel < RELAY_COUNT; ++channel) {
+    if (blocked(channel) && _relays[channel].on) set(channel, false);
+  }
 }
 
 bool RelayManager::toggle(size_t channel) {

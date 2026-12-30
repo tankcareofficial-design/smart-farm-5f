@@ -1,10 +1,10 @@
 #pragma once
 #include <Arduino.h>
 
-static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-18";
+static constexpr char FW_VERSION[] = "0.9.0-5f-r8.18-cloud-19";
 // ความปลอดภัย: รหัสประจำกล่องสุ่มเองและจับคู่ด้วยปุ่ม BOOT (ดู Security.h) ไม่มีรหัสตายตัวในโค้ดแล้ว
 // เลขรุ่นของเฟิร์มแวร์ (เพิ่มทุกครั้งที่ออกรุ่นใหม่) กล่องอัปเดตเมื่อ build บน Release สูงกว่าค่านี้
-static constexpr uint32_t FW_BUILD = 18;
+static constexpr uint32_t FW_BUILD = 19;
 // OTA ออนไลน์: ดึงจาก Firebase Hosting ของโปรเจกต์นี้เท่านั้น (ดู docs/UPDATE_HOSTING_TH.md)
 static constexpr char OTA_MANIFEST_URL[] =
     "https://ok-42fab.web.app/updates/firmware.json";
@@ -26,7 +26,9 @@ static constexpr uint8_t API_VERSION = 3;
 static constexpr uint8_t DS3231_ADDRESS = 0x68;
 static constexpr uint32_t SERIAL_BAUD = 115200;
 static constexpr char WIFI_AP_PREFIX[] = "SmartFarm-";
+// รหัสสำหรับตั้งค่ากล่อง: ใช้ตอนยังไม่ล็อก หรือ 10 นาทีหลังกด BOOT; เมื่อล็อกแล้วใช้รหัสสุ่มประจำกล่อง (Security::apPassword)
 static constexpr char WIFI_AP_PASSWORD[] = "smartfarm123";
+static constexpr uint32_t AP_SETUP_WINDOW_MS = 10UL * 60UL * 1000UL;
 static constexpr uint16_t WIFI_HTTP_PORT = 80;
 
 

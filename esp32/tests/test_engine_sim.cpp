@@ -4,6 +4,8 @@
 #include "AutomationEngine.h"
 #include "ExtraSensors.h"
 #include "Protocol.h"
+#include "PumpGuard.h"
+#include "ExtraLogic.h"
 #include "ScheduleAutomationEngine.h"
 
 uint32_t g_ms = 0;
@@ -22,6 +24,7 @@ bool StateManager::hasHumidity() const { return !isnan(w_hum); }
 float StateManager::waterLevel() const { return w_water; }
 namespace ExtraSensors {
 float waterPercent() { return w_water; }
+bool waterLow() { return false; }
 float lux() { return w_lux; }
 float busVolts() { return NAN; }
 }
@@ -45,6 +48,7 @@ struct Box {
   RelayManager relays; EventLog log; AutomationEngine manual; ClockService clock; StateManager state;
   ScheduleAutomationEngine eng; Protocol proto; robust::OrphanWatch watch;
   bool emergency = false;
+  extra::WaterGuard guard;
   explicit Box(Preferences &p) : nvs(p) {
     relays.begin(nvs); manual.begin(nvs, relays, log); clock.update();
     eng.begin(nvs, clock, relays, log, state);
@@ -55,6 +59,7 @@ struct Box {
     manual.setAutomationControlledMask(eng.controlledRelayMask());
     manual.setAutomationRunningMask(eng.runningRelayMask());
     manual.updateOverrides(proto);
+    pumpguard::enforce(guard.feed(w_water, g_ms), 1u << 6, relays, manual, eng, log, proto);  // ช่อง 7 = AI
     eng.setOverrideMasks(manual.overrideOnMask(), manual.overrideOffMask());
     eng.update(emergency);
     uint32_t on = 0; for (size_t i = 0; i < 8; i++) if (relays.get(i)) on |= 1u << i;
@@ -153,6 +158,24 @@ int main() {
   { reset(6 * 3600); Preferences n; Box b(n); w_clock.valid = false; w_temp = 35; b.save(plan("f", 2, "automatic", ALWAYS, HOT, 300, 1800).c_str()); b.save(plan("p", 1, "schedule", WIN, "", 7200, 7200).c_str()); b.run(10); CHECK(b.relays.get(2)); CHECK(!b.relays.get(1)); }
   // 20) เวลา millis ล้นรอบ (เปิดต่อเนื่อง 49 วัน) ไม่ค้าง
   { reset(); g_ms = 0xFFFFFFFFu - 60000u; w_dayStartMs = g_ms; Preferences n; Box b(n); w_temp = 35; b.save(plan("f", 2, "automatic", ALWAYS, HOT, 120, 1800).c_str()); b.run(130); CHECK(b.onSec[2] >= 118 && b.onSec[2] <= 122); }
+  // 21) น้ำหมด: ปั๊มตามเซ็นเซอร์ดับใน 10 วิ ไม่เปิดซ้ำ เติมแล้วกลับมาเอง พัดลมไม่เกี่ยว
+  { reset(); Preferences n; Box b(n); w_soil = 30; w_temp = 36; w_water = 50; b.save(plan("p", 0, "automatic", ALWAYS, SOIL, 1800, 1800).c_str());
+    std::string fan = plan("f", 2, "automatic", ALWAYS, HOT, 1800, 1800); fan.replace(fan.find("\"pump\""), 6, "\"fan\""); b.save(fan.c_str());
+    b.run(5); CHECK(b.relays.get(0)); CHECK(b.relays.get(2)); w_water = 8; b.run(9); CHECK(b.relays.get(0)); b.run(3); CHECK(!b.relays.get(0)); CHECK(b.relays.get(2));
+    CHECK(b.reason("p") == "water_low"); b.onSec[0] = 0; b.run(7200); CHECK(b.onSec[0] == 0);
+    w_water = 13; b.run(600); CHECK(!b.relays.get(0)); w_water = 60; b.run(80); CHECK(b.relays.get(0)); CHECK(b.orphans == 0); }
+  // 22) น้ำหมด: สั่งเองทุกทางถูกปฏิเสธ คำสั่งที่เดินอยู่ถูกยกเลิก และเติมน้ำแล้วไม่เปิดเองย้อนหลัง
+  { reset(); Preferences n; Box b(n); w_water = 50; b.save(plan("p", 1, "manual", ALWAYS, "", 600, 1800).c_str());
+    CHECK(b.manual.setManualRelay(1, true, 900, b.proto)); CHECK(b.manual.setManualRelay(3, true, 900, b.proto)); b.run(3); w_water = 5; b.run(12);
+    CHECK(!b.relays.get(1)); CHECK(b.relays.get(3)); CHECK((b.manual.overrideOnMask() & 2) == 0);
+    CHECK(!b.manual.setManualRelay(1, true, 900, b.proto)); CHECK(!b.relays.setTransient(6, true)); CHECK(b.manual.setManualRelay(1, false, 300, b.proto));
+    DecisionResult r; b.eng.requestDevice("p", true, false, 0, false, r); CHECK(!r.allowed); CHECK(r.primaryReason == "water_low");
+    b.eng.requestDevice("p", true, true, 600, false, r); CHECK(!r.allowed); w_water = 80; b.run(400); CHECK(!b.relays.get(1)); CHECK(b.manual.setManualRelay(1, true, 60, b.proto)); }
+  // 23) ไฟดับตอนน้ำหมด: ปั๊มที่ถูกตัดไม่ถูกคืนสถานะเป็นเปิด
+  { reset(); Preferences n; { Box b(n); w_water = 5; b.save(plan("p", 1, "manual", ALWAYS, "", 600, 1800).c_str()); b.manual.setManualRelay(1, true, 900, b.proto); b.run(15); CHECK(!b.relays.get(1)); }
+    Box c(n); CHECK(!c.relays.get(1)); }
+  // 24) เซ็นเซอร์น้ำหลุดตอนน้ำหมด: ยังตัดต่อ
+  { reset(); Preferences n; Box b(n); w_soil = 30; w_water = 5; b.save(plan("p", 0, "automatic", ALWAYS, SOIL, 1800, 1800).c_str()); b.run(15); w_water = NAN; b.run(3600); CHECK(!b.relays.get(0)); }
   if (!fails) printf("test_engine_sim PASS\n");
   return fails ? 1 : 0;
 }

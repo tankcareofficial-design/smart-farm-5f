@@ -26,4 +26,15 @@ inline bool isPairingPress(uint32_t heldMs, uint32_t wifiResetHoldMs) {
   return heldMs >= 40 && heldMs < wifiResetHoldMs;
 }
 
+// ---- รหัส Wi-Fi ประจำกล่อง: ตัดตัวที่อ่านสับสนออก (0 o 1 l i) จะได้พิมพ์ตามได้ ----
+static constexpr int AP_LEN = 10;
+inline void makeApPassword(const uint32_t *rnd, char *out) {
+  static const char set[] = "23456789abcdefghjkmnpqrstuvwxyz";  // 31 ตัว: ~49 บิต
+  for (int i = 0; i < AP_LEN; ++i) out[i] = set[rnd[i] % 31];
+  out[AP_LEN] = 0;
+}
+inline bool setupPassword(bool locked, bool everOpened, uint32_t openedAt, uint32_t now, uint32_t windowMs) {
+  return !locked || (everOpened && (uint32_t)(now - openedAt) < windowMs);
+}
+
 }  // namespace seclogic

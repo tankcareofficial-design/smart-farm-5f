@@ -67,7 +67,9 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
   in.waterPct = ExtraSensors::waterPercent();
   g_lastVpd = datalog::vpdKpa(in.temp, in.hum);
 
-  const mist::Decision d = g_logic.step(g_cfg, in, nowMs / 1000U);
+  mist::Config cfg = g_cfg;
+  if (relays.blocked(ch)) { cfg.needWater = true; in.waterPct = 0.0f; }  // น้ำหมด: งดพ่นแม้ไม่ได้ตั้งให้เช็กน้ำ
+  const mist::Decision d = g_logic.step(cfg, in, nowMs / 1000U);
   g_reason = d.reason;
   const bool userOwns = d.reason == mist::Reason::LockManual || d.reason == mist::Reason::LockBusy;
 

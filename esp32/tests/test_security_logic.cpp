@@ -1,4 +1,5 @@
 // g++ -std=c++17 -Wall -Wextra -Werror -I../SmartFarm_ESP32_5F test_security_logic.cpp
+#include <string.h>
 #include <cstdio>
 #include <cstring>
 #include "SecurityLogic.h"
@@ -26,6 +27,12 @@ int main() {
   CHECK(!isPairingPress(10, 5000));                // สัญญาณรบกวน
   CHECK(isPairingPress(300, 5000));
   CHECK(!isPairingPress(5000, 5000));              // กดค้าง 5 วิ = รีเซ็ต Wi-Fi ไม่ใช่จับคู่
+
+  // รหัส Wi-Fi: อ่านง่าย ยาว 10 ตัว (WPA2 ต้อง >= 8) และรหัสตั้งค่าใช้ได้เฉพาะก่อนล็อก/หลังกด BOOT
+  { uint32_t r[AP_LEN]; for (int i = 0; i < AP_LEN; i++) r[i] = 0xFFFFFFFFu - i * 7919u; char p[AP_LEN + 1]; makeApPassword(r, p);
+    CHECK(strlen(p) == 10); CHECK(strpbrk(p, "0o1li") == nullptr); }
+  CHECK(setupPassword(false, false, 0, 5000, 600000)); CHECK(!setupPassword(true, false, 0, 5000, 600000));
+  CHECK(setupPassword(true, true, 1000, 600000, 600000)); CHECK(!setupPassword(true, true, 1000, 601000, 600000));
 
   if (fails) { printf("%d failures\n", fails); return 1; }
   printf("security logic OK\n");

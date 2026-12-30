@@ -79,6 +79,7 @@ void update(RelayManager &relays, AutomationEngine &automation, StateManager &st
     const uint8_t ch = g_cfg[i].channel;
     Input in = g_in;
     in.manual = automation.isManualOverrideActive(ch);
+    in.waterLow = g_cfg[i].act && ExtraSensors::waterLow();
     in.busy = (scheduleMask & (1UL << ch)) != 0 || mistChannel == (int)ch;
     const Decision d = g_logic[i].step(g_cfg[i], in, nowMs / 1000U);
     g_dec[i] = d;

@@ -48,7 +48,8 @@ void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
   }
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
-  const bool apStarted = WiFi.softAP(_ssid.c_str(), WIFI_AP_PASSWORD);
+  _apSetup = Security::apUsesSetupPassword();
+  const bool apStarted = WiFi.softAP(_ssid.c_str(), _apSetup ? WIFI_AP_PASSWORD : Security::apPassword().c_str());
   delay(250);
 
   configureRoutes();
@@ -61,7 +62,9 @@ void WiFiTransport::begin(const String &deviceId, RelayManager &relayManager,
   Serial.println("===== SMART FARM 5F R2 PROVISIONING =====");
   Serial.printf("AP start: %s\n", apStarted ? "SUCCESS" : "FAILED");
   Serial.printf("SSID: %s\n", _ssid.c_str());
-  Serial.printf("Password: %s\n", WIFI_AP_PASSWORD);
+  // ฉลากติดกล่อง: อ่านบรรทัดนี้จาก Serial ตอนผลิต (ต้องเสียบสายที่ตัวกล่องเท่านั้น)
+  Serial.printf("Label: %s / %s (%s)\n", _ssid.c_str(), Security::apPassword().c_str(),
+                Security::apLocked() ? "locked" : "not locked, setup password in use");
   Serial.printf("AP IP: %s\n", WiFi.softAPIP().toString().c_str());
   Serial.printf("Station: %s\n", WiFi.status() == WL_CONNECTED ? "CONNECTED" : "OFFLINE");
   Serial.println("=========================================");
@@ -131,6 +134,7 @@ void WiFiTransport::configureRoutes() {
   _server.on("/api/v3/devices/evaluate", HTTP_POST, [this]() { if (!guard()) return; handleDeviceEvaluate(); });
   _server.on("/api/v3/devices/delete", HTTP_POST, [this]() { if (!guard()) return; handleDeviceDelete(); });
   _server.on("/api/v3/runtime", HTTP_GET, [this]() { handleRuntime(); });
+  _server.on("/api/v3/ap", HTTP_POST, [this]() { if (!guard()) return; handleAp(); });
   _server.on("/api/v3/display", HTTP_GET, [this]() { handleDisplay(); });
   _server.on("/api/v3/history", HTTP_GET, [this]() { handleHistory(); });
   _server.on("/api/v3/log/info", HTTP_GET, [this]() { handleLogInfo(); });
@@ -165,6 +169,7 @@ void WiFiTransport::configureRoutes() {
 }
 
 void WiFiTransport::poll() {
+  updateAccessPoint();
   _server.handleClient();
   maintainStationConnection();
 }
@@ -414,6 +419,10 @@ void WiFiTransport::handleSetRelay() {
   const uint32_t overrideSeconds = request["overrideSeconds"] | DEFAULT_MANUAL_OVERRIDE_SECONDS;
   if (channel < 0 || static_cast<size_t>(channel) >= _relayManager->count()) {
     sendError(400, "invalid_relay_channel", "Relay channel is out of range.");
+    return;
+  }
+  if (on && _relayManager->blocked(static_cast<size_t>(channel))) {
+    sendError(409, "water_low", "Tank is low (water_low). Refill it before running the pump.");
     return;
   }
   if (!_automationEngine->setManualRelay(static_cast<size_t>(channel), on,
@@ -802,6 +811,8 @@ void WiFiTransport::handleDisplay() {
   response["id"] = _deviceId;
   response["fw"] = FW_BUILD;
   response["em"] = _emergencyLatched;
+  // จอที่จับคู่แล้วเท่านั้นที่ได้รหัส Wi-Fi ประจำกล่องไปเก็บไว้ ก่อนกล่องเปลี่ยนรหัส
+  if (Security::apLocked() && _server.header("X-SF-Key") == Security::key()) response["ap"] = Security::apPassword();
   response["t"] = _clockService->epochLocal();
   response["net"] = WiFi.status() == WL_CONNECTED;
 
@@ -833,6 +844,7 @@ void WiFiTransport::handleDisplay() {
   const uint32_t ai = BrainController::configuredMask();
   for (size_t i = 0; i < RELAY_COUNT; ++i) {
     JsonObject o = channels[i];
+    if (_relayManager->blocked(i)) o["w"] = "water_low";
     if (static_cast<int>(i) == mist) {
       if (o["n"].isNull()) o["n"] = "พ่นหมอก";
       o["ty"] = "fogger";
@@ -858,6 +870,39 @@ void WiFiTransport::handleDisplay() {
     }
   }
   sendJson(200, response);
+}
+
+// POST {} = ดูสถานะ, {"lock":true/false} = เปลี่ยน (ต้องจับคู่แล้ว และต้องอยู่ที่บ้าน ไม่ผ่านคลาวด์)
+void WiFiTransport::handleAp() {
+  if (_server.client().remoteIP() == IPAddress(127, 0, 0, 1)) {
+    sendError(409, "home_only", "Connect to the same Wi-Fi as the box first (home_only).");
+    return;
+  }
+  JsonDocument request;
+  if (_server.hasArg("plain") && deserializeJson(request, _server.arg("plain"))) {
+    sendError(400, "invalid_json", "Invalid JSON.");
+    return;
+  }
+  if (request["lock"].is<bool>()) Security::setApLocked(request["lock"].as<bool>());
+  JsonDocument response;
+  response["ok"] = true;
+  response["ssid"] = _ssid;
+  response["locked"] = Security::apLocked();
+  response["password"] = Security::apLocked() ? Security::apPassword().c_str() : WIFI_AP_PASSWORD;
+  response["setupOpen"] = Security::apLocked() && Security::apUsesSetupPassword();
+  sendJson(200, response);
+}
+
+// เปลี่ยนรหัสหลังครบ 8 วินาที: คำตอบ HTTP ส่งออกก่อน และจอ (ถามทุก 2 วินาที) ได้รหัสใหม่ทัน
+void WiFiTransport::updateAccessPoint() {
+  const bool setup = Security::apUsesSetupPassword();
+  if (setup == _apSetup) { _apChangeMs = 0; return; }
+  if (_apChangeMs == 0) { _apChangeMs = millis() | 1; return; }
+  if (millis() - _apChangeMs < 8000UL) return;
+  _apChangeMs = 0;
+  _apSetup = setup;
+  const bool ok = WiFi.softAP(_ssid.c_str(), setup ? WIFI_AP_PASSWORD : Security::apPassword().c_str());
+  Serial.printf("[AP] %s password: %s\n", setup ? "setup" : "private", ok ? "OK" : "FAILED");
 }
 
 void WiFiTransport::handleHistory() {
