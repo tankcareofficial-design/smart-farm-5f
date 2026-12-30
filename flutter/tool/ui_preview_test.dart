@@ -279,10 +279,11 @@ void main() {
     testWidgets('sensors$s', (t) async {
       _big = s == '_big';
       final (c, _, _, _) = await connect(t);
-      await shot(t, '9_sensors$s', SensorLabPage(controller: c), height: 1500, dark: dark);
-      expect(find.text('โพรบหลุด'), findsOneWidget);
-      expect(find.text('บันทึกค่าแห้ง'), findsOneWidget);
-      expect(find.text('31 ซม.'), findsOneWidget);
+      await shot(t, '9_sensors$s', SensorLabPage(controller: c), height: 1500, dark: dark, act: () async {
+        expect(find.text('โพรบหลุด'), findsOneWidget);
+        expect(find.text('บันทึกค่าแห้ง'), findsOneWidget);
+        expect(find.text('31 ซม.'), findsOneWidget);
+      });
       c.dispose();
     });
     testWidgets('updates$s', (t) async {

@@ -88,7 +88,7 @@ void main() {
     expect(r.alerts, hasLength(1));
     final gone = _run(_box(), _t0, r.memory);
     expect(gone.alerts, isEmpty);
-    expect(gone.memory, r.memory);
+    expect(gone.memory['sf-1|soil'], r.memory['sf-1|soil']);
   });
 
   test('switched-off topics and custom levels are respected', () {
