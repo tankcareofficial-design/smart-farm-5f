@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../controllers/smart_farm_controller.dart';
 import '../core/localization/app_localizations.dart';
-import '../core/ui/app_icons.dart';
 import '../core/ui/farm_kit.dart';
 import '../home/device_reason.dart';
 import '../services/esp32_http_service.dart';
